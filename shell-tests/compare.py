@@ -40,7 +40,7 @@ def plain(text):
 def norm(line):
     line = re.sub(r'^\[\d\d:\d\d:\d\d\] ?', '', line)
     line = re.sub(r'\d+(\.\d+)? ?(s\b|sec\b|secs\b|ms\b|seconds\b)', '<time>', line)
-    line = re.sub(r'home-(original|classic|shell)', 'home', line)
+    line = re.sub(r'(steps[-\w]*/)?home-(original|classic|shell)-\d+', 'home', line)
     line = line.replace('cloudcompare-orig', 'cloudcompare')
     line = re.sub(r'/[^ \']*/shell-tests/out', '<out>', line)
     return line
@@ -143,7 +143,7 @@ if len(names) < 2:
     sys.exit('need at least two results in ' + out)
 ref = names[0]
 ran = sum(1 for s in runs[ref]['steps'] if s['step'].startswith('run ') and s['note'] == 'ran')
-skipped = [s['step'] + ' (' + s['note'] + ')' for s in runs[ref]['steps'] if s['step'].split()[0] in ('run', 'click', 'select') and s['note'] not in ('ran', 'clicked', 'ok')]
+skipped = [s['step'] + ' (' + s['note'] + ')' for s in runs[ref]['steps'] if s['step'].split()[0] in ('run', 'click', 'select', 'pick') and s['note'] not in ('ran', 'clicked', 'ok')]
 print(f'reference: {ref}   commands known: {len(next(iter(runs[ref]["dumps"].values())))}   steps: {len(runs[ref]["steps"])}   commands run: {ran}')
 if skipped:
     print('not run in the reference: ' + '; '.join(skipped))

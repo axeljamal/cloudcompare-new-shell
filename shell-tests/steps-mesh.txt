@@ -1,0 +1,65 @@
+# Scalar fields, more two-entity tools, a few plugins, then meshes (see steps.txt for the format).
+# "pick <name>" selects by name: paths move as entities are added.
+select 0.0
+run actionClone
+# two clouds: the loaded one and its clone (a clone, not a random subsample, so every run sees the same points)
+select 0.0 1
+run actionCPS
+select 0.0 1
+run actionInterpolateColors
+select 0.0 1
+run actionMatchScales
+# scalar fields and fits, on the clone
+pick hill - Cloud.clone
+run actionAddConstantSF
+pick hill - Cloud.clone
+run actionScalarFieldArithmetic
+pick hill - Cloud.clone
+run actionFilterByValue
+pick hill - Cloud.clone
+run actionShowHistogram
+pick hill - Cloud.clone
+run actionConvertToRandomRGB
+# (not run: "Set unique colour" opens the macOS colour picker, which the probe cannot answer)
+pick hill - Cloud.clone
+run actionRasterize
+pick hill - Cloud.clone
+run actionCrop
+pick hill - Cloud.clone
+run actionApplyTransformation
+pick hill - Cloud.clone
+run actionComputeKdTree
+# (not run: "Fit sphere" samples points at random, its radius differs from run to run in the same build)
+pick hill - Cloud.clone
+run actionFitQuadric
+# plugins (no object names: run by menu path)
+pick hill - Cloud.clone
+dump plugins-cloud-selected
+run Plugins > CSF Filter
+pick hill - Cloud.clone
+run Plugins > Hough Normals Computation
+pick hill - Cloud.clone
+run Plugins > Hidden Point Removal
+pick hill - Cloud.clone
+run Plugins > PCL wrapper > Estimate Normals and Curvature
+# meshes
+pick hill - Cloud
+run actionComputeMeshAA
+pick hill - Cloud.mesh
+dump mesh-selected
+run actionMeasureMeshSurface
+pick hill - Cloud.mesh
+run actionMeasureMeshVolume
+pick hill - Cloud.mesh
+run actionComputeNormals
+pick hill - Cloud.mesh
+run actionSmoothMeshLaplacian
+pick hill - Cloud.mesh
+run actionFlipMeshTriangles
+pick hill - Cloud.mesh
+run actionSamplePointsOnMesh
+pick hill - Cloud.mesh
+run actionSubdivideMesh
+pick hill - Cloud.mesh
+run actionDelete
+dump end

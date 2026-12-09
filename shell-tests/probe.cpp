@@ -13,7 +13,9 @@
 //   CC_PARITY_SCRIPT  step file, one step per line:
 //                       dump <label>            record the state of every command
 //                       select <path> [<path>]  select scene entities ("0.0" = first child of first root)
+//                       pick <name>             select the first scene entity with this name
 //                       run <action> [first|last]  trigger a command by object name (first/last = which button of a question)
+//                       run <menu path>         or by its menu path, e.g. "run Plugins > CSF Filter"
 //                       click <button>          click a visible button by object name
 //                       snap <label>            record scene list, properties, console
 
@@ -38,9 +40,11 @@
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QSet>
+#include <QSettings>
 #include <QTimer>
 #include <QTreeView>
 
+#include <cstdio>
 #include <cstdlib>
 
 namespace
@@ -376,6 +380,7 @@ namespace
 			}
 
 			m_current               = m_steps.takeFirst();
+			fprintf(stderr, "[probe] %s\n", qPrintable(m_current)); // (the log shows where a session stopped)
 			const QStringList words = m_current.split(' ', Qt::SkipEmptyParts);
 			const QString     verb  = words.value(0);
 			m_dialogsInStep         = 0;
@@ -391,9 +396,29 @@ namespace
 			{
 				m_note = select(words.mid(1)) ? "ok" : "not found";
 			}
+			else if (verb == "pick")
+			{
+				// select the first scene entity with this exact name (paths move when entities are added)
+				m_note = "not found";
+				if (QTreeView* view = m_window->findChild<QTreeView*>("dbTreeView"))
+				{
+					const QModelIndexList found = view->model()->match(view->model()->index(0, 0), Qt::DisplayRole, m_current.mid(5).trimmed(), 1, Qt::MatchExactly | Qt::MatchRecursive);
+					if (!found.isEmpty())
+					{
+						view->selectionModel()->select(found.first(), QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+						m_note = "ok";
+					}
+				}
+			}
 			else if (verb == "run")
 			{
 				QAction* action = m_window->findChild<QAction*>(words.value(1));
+				if (!action)
+				{
+					// not an object name: a menu path such as "Plugins > CSF Filter" (plugin commands have no names)
+					m_choice = QString();
+					action   = menuPaths().key(m_current.mid(4).trimmed(), nullptr);
+				}
 				if (!action)
 				{
 					m_note = "no such command";
@@ -478,6 +503,16 @@ namespace
 
 	void Start()
 	{
+		// Keep the session away from the user's real settings: store them as a plain file in
+		// the folder given. (CFFIXED_USER_HOME does not do it: the macOS preferences service
+		// ignores it, and the first versions of these tests wrote to the real settings.)
+		const QString home = qEnvironmentVariable("CC_PARITY_HOME");
+		if (!home.isEmpty())
+		{
+			QSettings::setDefaultFormat(QSettings::IniFormat);
+			QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, home);
+			QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, home + "/system");
+		}
 		if (qEnvironmentVariableIsSet("CC_PARITY_OUT") && qobject_cast<QApplication*>(QCoreApplication::instance()))
 		{
 			new Probe;

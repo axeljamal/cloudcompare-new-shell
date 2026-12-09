@@ -62,6 +62,8 @@
 #include <QStyleHints>
 #include <QSvgRenderer>
 #include <QTimer>
+#include <QAbstractItemView>
+#include <QHelpEvent>
 #include <QToolBar>
 #include <QWidgetAction>
 #include <QToolButton>
@@ -120,6 +122,46 @@ namespace
 			}
 			return image;
 		}
+	};
+
+	//! Shows the whole text of a cell that is cut off (Properties, scene list)
+	class FullTextTip : public QObject
+	{
+	  public:
+		explicit FullTextTip(QAbstractItemView* view)
+		    : QObject(view)
+		    , m_view(view)
+		{
+			view->viewport()->installEventFilter(this);
+		}
+
+	  protected:
+		bool eventFilter(QObject* watched, QEvent* event) override
+		{
+			if (event->type() == QEvent::ToolTip)
+			{
+				const QHelpEvent* help  = static_cast<QHelpEvent*>(event);
+				const QModelIndex index = m_view->indexAt(help->pos());
+				const QString     text  = index.data().toString();
+				if (!text.isEmpty() && index.data(Qt::ToolTipRole).toString().isEmpty())
+				{
+					int widest = 0;
+					for (const QString& line : text.split('\n'))
+					{
+						widest = std::max(widest, m_view->fontMetrics().horizontalAdvance(line));
+					}
+					if (widest + 8 > m_view->visualRect(index).width())
+					{
+						QToolTip::showText(help->globalPos(), text, m_view);
+						return true;
+					}
+				}
+			}
+			return QObject::eventFilter(watched, event);
+		}
+
+	  private:
+		QAbstractItemView* m_view;
 	};
 
 	//! Menu text -> plain title ("&Open..." -> "Open")
@@ -556,6 +598,14 @@ void ccShell::AfterShow()
 	                   {
 		                   shell->hideClassicToolbars();
 		                   shell->m_commands->refresh();
+		                   // first start: give Properties room for its values (they were cut off at the default width)
+		                   if (!QSettings().contains(WindowStateKey()))
+		                   {
+			                   if (QDockWidget* properties = shell->m_window->findChild<QDockWidget*>("DockableProperties"))
+			                   {
+				                   shell->m_window->resizeDocks({properties}, {380}, Qt::Horizontal);
+			                   }
+		                   }
 		                   shell->layoutOverlays(); });
 
 	// development aid: CC_SHELL_ICON_SHEET=<file.png> saves a sheet of every line icon, then quits
@@ -816,6 +866,14 @@ void ccShell::applyTheme()
 void ccShell::buildCards()
 {
 	m_window->setContentsMargins(8, 8, 8, 0);
+
+	for (const char* name : {"propertiesTreeView", "dbTreeView"})
+	{
+		if (QAbstractItemView* view = m_window->findChild<QAbstractItemView*>(name))
+		{
+			new FullTextTip(view);
+		}
+	}
 
 	struct Card
 	{
