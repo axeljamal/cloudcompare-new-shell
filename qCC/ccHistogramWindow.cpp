@@ -17,6 +17,8 @@
 
 #include "ccHistogramWindow.h"
 
+#include "ccShell.h"
+
 // Local
 #include "ccQCustomPlot.h"
 
@@ -78,6 +80,25 @@ ccHistogramWindow::ccHistogramWindow(QWidget* parent /*=nullptr*/)
     , m_refreshAfterResize(true)
 {
 	setWindowTitle("Histogram");
+
+	if (ccShell::Enabled())
+	{
+		// follow the theme (QCustomPlot draws black on white whatever the palette)
+		const QColor back = palette().color(QPalette::Window);
+		const QColor ink  = palette().color(QPalette::WindowText);
+		QColor       grid = ink;
+		grid.setAlpha(40);
+		setBackground(QBrush(back));
+		for (QCPAxis* axis : {xAxis, yAxis, xAxis2, yAxis2})
+		{
+			axis->setBasePen(QPen(ink));
+			axis->setTickPen(QPen(ink));
+			axis->setSubTickPen(QPen(ink));
+			axis->setTickLabelColor(ink);
+			axis->setLabelColor(ink);
+			axis->grid()->setPen(QPen(grid, 0, Qt::DotLine));
+		}
+	}
 	setFocusPolicy(Qt::StrongFocus);
 
 	setSizePolicy(QSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding));

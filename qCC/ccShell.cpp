@@ -64,6 +64,8 @@
 #include <QTimer>
 #include <QAbstractItemView>
 #include <QHelpEvent>
+#include <QHeaderView>
+#include <QTreeView>
 #include <QToolBar>
 #include <QWidgetAction>
 #include <QToolButton>
@@ -866,6 +868,18 @@ void ccShell::applyTheme()
 void ccShell::buildCards()
 {
 	m_window->setContentsMargins(8, 8, 8, 0);
+
+	// Properties: the value column takes the room that is left, so editors are never cut off
+	// at the right and there is no sideways scrolling
+	if (QTreeView* properties = m_window->findChild<QTreeView*>("propertiesTreeView"))
+	{
+		properties->header()->setStretchLastSection(true);
+		properties->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		if (QDockWidget* dock = m_window->findChild<QDockWidget*>("DockableProperties"))
+		{
+			dock->setMinimumWidth(340);
+		}
+	}
 
 	for (const char* name : {"propertiesTreeView", "dbTreeView"})
 	{
