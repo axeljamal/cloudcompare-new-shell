@@ -38,6 +38,7 @@ ccRecentFiles::ccRecentFiles(QWidget* parent)
     : QObject(parent)
 {
 	m_menu = new QMenu(tr("Open Recent..."), parent);
+	m_menu->setObjectName("menuRecentFiles"); // (the new shell leaves this menu out of its Tools tab)
 
 	m_actionClearMenu = new QAction(tr("Clear Menu"), this);
 

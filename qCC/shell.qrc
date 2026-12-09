@@ -6,5 +6,6 @@
         <file>shell/Palette.qml</file>
         <file>shell/ShellButton.qml</file>
         <file>shell/Chip.qml</file>
+        <file>shell/ToolList.qml</file>
     </qresource>
 </RCC>

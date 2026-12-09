@@ -31,11 +31,14 @@
 // Qt
 #include <QAction>
 #include <QApplication>
+#include <QButtonGroup>
 #include <QCursor>
 #include <QDockWidget>
 #include <QFile>
 #include <QFrame>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QListWidget>
 #include <QMainWindow>
 #include <QMdiArea>
 #include <QMdiSubWindow>
@@ -44,6 +47,7 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPalette>
+#include <QPushButton>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlError>
@@ -52,6 +56,7 @@
 #include <QQuickWindow>
 #include <QSet>
 #include <QSettings>
+#include <QStackedWidget>
 #include <QStyleFactory>
 #include <QStyleHints>
 #include <QSvgRenderer>
@@ -274,6 +279,8 @@ QVariant ccShellCommandModel::data(const QModelIndex& index, int role) const
 		return entry.action && entry.action->isEnabled();
 	case CheckedRole:
 		return entry.action && entry.action->isCheckable() && entry.action->isChecked();
+	case GroupRole:
+		return entry.group;
 	default:
 		return {};
 	}
@@ -281,7 +288,7 @@ QVariant ccShellCommandModel::data(const QModelIndex& index, int role) const
 
 QHash<int, QByteArray> ccShellCommandModel::roleNames() const
 {
-	return {{TitleRole, "title"}, {PathRole, "path"}, {ShortcutRole, "shortcut"}, {EnabledRole, "usable"}, {CheckedRole, "ticked"}};
+	return {{TitleRole, "title"}, {PathRole, "path"}, {ShortcutRole, "shortcut"}, {EnabledRole, "usable"}, {CheckedRole, "ticked"}, {GroupRole, "group"}};
 }
 
 void ccShellCommandModel::setQuery(const QString& query)
@@ -305,14 +312,23 @@ void ccShellCommandModel::refresh()
 	m_all.clear();
 	QSet<QAction*> seen;
 
+	// (named in ccPluginUIManager)
+	QMenu* pluginMenu = m_window->findChild<QMenu*>("menuPlugins");
+
 	// depth-first walk of the menu bar: this picks up plugin menus as well
 	struct Walker
 	{
 		QVector<Entry>& out;
 		QSet<QAction*>& seen;
+		QString         group;
+		bool            skipRecentFiles = false;
 
 		void walk(QMenu* menu, const QString& path)
 		{
+			if (skipRecentFiles && menu->objectName() == QLatin1String("menuRecentFiles"))
+			{
+				return;
+			}
 			for (QAction* action : menu->actions())
 			{
 				if (action->isSeparator() || !action->isVisible())
@@ -330,18 +346,49 @@ void ccShellCommandModel::refresh()
 					continue;
 				}
 				seen.insert(action);
-				out.push_back({action, title, path});
+				out.push_back({action, title, path, skipRecentFiles ? path : group}); // (Tools tab: one heading per sub-menu)
 			}
 		}
 	};
 
-	Walker walker{m_all, seen};
+	Walker walker{m_all, seen, QString(), m_scope == ToolsOnly};
 	for (QAction* top : m_window->menuBar()->actions())
 	{
-		if (QMenu* menu = top->menu())
+		QMenu* menu = top->menu();
+		if (!menu)
 		{
-			walker.walk(menu, CleanTitle(top->text()));
+			continue;
 		}
+		const bool isPluginMenu = (menu == pluginMenu);
+		if ((m_scope == ToolsOnly && isPluginMenu) || (m_scope == PluginsOnly && !isPluginMenu))
+		{
+			continue;
+		}
+		if (m_scope == PluginsOnly)
+		{
+			// one group per plugin sub-menu (loose entries go under "Plugins")
+			for (QAction* action : menu->actions())
+			{
+				if (QMenu* subMenu = action->menu())
+				{
+					walker.group = CleanTitle(action->text());
+					walker.walk(subMenu, CleanTitle(top->text()) + QStringLiteral(" \u203A ") + walker.group);
+				}
+			}
+			walker.group = CleanTitle(top->text());
+			QMenu loose;
+			for (QAction* action : menu->actions())
+			{
+				if (!action->menu())
+				{
+					loose.addAction(action);
+				}
+			}
+			walker.walk(&loose, walker.group);
+			continue;
+		}
+		walker.group = CleanTitle(top->text());
+		walker.walk(menu, walker.group);
 	}
 
 	applyFilter();
@@ -396,6 +443,34 @@ void ccShellCommandModel::applyFilter()
 	for (const auto& item : ranked)
 	{
 		m_visible.push_back(item.second);
+	}
+}
+
+void ccShellCommandModel::run(int row)
+{
+	QAction* classic = actionAt(row);
+	if (classic && classic->isEnabled())
+	{
+		QTimer::singleShot(0, classic, &QAction::trigger);
+	}
+}
+
+void ccShellCommandModel::setLive(bool live)
+{
+	if (live && !m_liveTimer)
+	{
+		m_liveTimer = new QTimer(this);
+		m_liveTimer->setInterval(600);
+		connect(m_liveTimer, &QTimer::timeout, this, [this]()
+		        {
+			        if (!m_visible.isEmpty())
+			        {
+				        Q_EMIT dataChanged(index(0), index(static_cast<int>(m_visible.size()) - 1), {EnabledRole, CheckedRole});
+			        } });
+	}
+	if (m_liveTimer)
+	{
+		live ? m_liveTimer->start() : m_liveTimer->stop();
 	}
 }
 
@@ -463,6 +538,17 @@ void ccShell::AfterShow()
 	if (!shot.isEmpty())
 	{
 		const int delay = qEnvironmentVariableIntValue("CC_SHELL_SHOT_DELAY");
+		const int tab = qEnvironmentVariableIntValue("CC_SHELL_SHOT_TAB");
+		if (tab > 0)
+		{
+			QTimer::singleShot(1200, shell, [shell, tab]()
+			                   {
+				                   const QList<QPushButton*> segments = shell->m_window->findChildren<QPushButton*>("shellSegment");
+				                   if (tab < segments.size())
+				                   {
+					                   segments[tab]->click();
+				                   } });
+		}
 		if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_PALETTE"))
 		{
 			QTimer::singleShot(1500, shell, [shell]()
@@ -491,6 +577,7 @@ ccShell::ccShell(QMainWindow* window)
 	}
 
 	buildCards();
+	buildScenePanel();
 	applyTheme();
 	connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &ccShell::applyTheme);
 
@@ -704,6 +791,125 @@ void ccShell::buildCards()
 	}
 }
 
+void ccShell::buildScenePanel()
+{
+	QDockWidget* dock = m_window->findChild<QDockWidget*>("DockableDBTree");
+	QFrame*      card = dock ? qobject_cast<QFrame*>(dock->widget()) : nullptr;
+	QVBoxLayout* layout = card ? qobject_cast<QVBoxLayout*>(card->layout()) : nullptr;
+	if (!layout || layout->count() < 2)
+	{
+		return;
+	}
+
+	QWidget* tree = layout->itemAt(1)->widget();
+	if (!tree)
+	{
+		return;
+	}
+	if (QWidget* title = layout->itemAt(0)->widget())
+	{
+		title->hide(); // the tabs name this card
+	}
+
+	// Scene | Tools | Plugins
+	QWidget*     tabs       = new QWidget(card);
+	QHBoxLayout* tabsLayout = new QHBoxLayout(tabs);
+	tabsLayout->setContentsMargins(8, 8, 8, 6);
+	tabsLayout->setSpacing(2);
+	QButtonGroup*   group = new QButtonGroup(tabs);
+	QStackedWidget* stack = new QStackedWidget(card);
+
+	layout->removeWidget(tree);
+	stack->addWidget(tree);
+
+	const auto addList = [this, stack](ccShellCommandModel::Scope scope)
+	{
+		ccShellCommandModel* model = new ccShellCommandModel(m_window, this);
+		model->setScope(scope);
+		m_panelModels.push_back(model);
+
+		QQuickWidget* list = new QQuickWidget(stack);
+		list->setResizeMode(QQuickWidget::SizeRootObjectToView);
+		list->setClearColor(QColor(m_colors.value("panel", "#FAF9F5").toString()));
+		list->engine()->addImageProvider("shell", new ShellIconProvider);
+		list->rootContext()->setContextProperty("shell", this);
+		list->rootContext()->setContextProperty("listModel", model);
+		list->setSource(QUrl(QStringLiteral("qrc:/shell/ToolList.qml")));
+		for (const QQmlError& error : list->errors())
+		{
+			ccLog::Warning("[Shell] " + error.toString());
+		}
+		connect(this, &ccShell::themeChanged, list, [this, list]()
+		        { list->setClearColor(QColor(m_colors.value("panel").toString())); });
+		stack->addWidget(list);
+	};
+	addList(ccShellCommandModel::ToolsOnly);
+	addList(ccShellCommandModel::PluginsOnly);
+
+	const QString names[] = {tr("Scene"), tr("Tools"), tr("Plugins")};
+	for (int i = 0; i < 3; ++i)
+	{
+		QPushButton* button = new QPushButton(names[i], tabs);
+		button->setObjectName("shellSegment");
+		button->setCheckable(true);
+		button->setChecked(i == 0);
+		button->setCursor(Qt::PointingHandCursor);
+		group->addButton(button, i);
+		tabsLayout->addWidget(button);
+	}
+	connect(group, &QButtonGroup::idClicked, this, [this, stack](int id)
+	        {
+		        for (int i = 0; i < m_panelModels.size(); ++i)
+		        {
+			        const bool shown = (id == i + 1);
+			        if (shown)
+			        {
+				        m_panelModels[i]->refresh();
+			        }
+			        m_panelModels[i]->setLive(shown);
+		        }
+		        stack->setCurrentIndex(id); });
+
+	layout->insertWidget(1, tabs);
+	layout->insertWidget(2, stack, 1);
+
+	// one-line console: the latest message; click to open the full console
+	if (QListWidget* console = m_window->findChild<QListWidget*>("consoleWidget"))
+	{
+		QPushButton* line = new QPushButton(card);
+		line->setObjectName("shellConsoleLine");
+		line->setCursor(Qt::PointingHandCursor);
+		line->setToolTip(tr("Show or hide the console"));
+		line->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+		layout->addWidget(line);
+
+		const auto update = [console, line]()
+		{
+			QString text;
+			if (console->count() > 0)
+			{
+				text = console->item(console->count() - 1)->text();
+				// drop the "[hh:mm:ss] " prefix
+				if (text.startsWith('[') && text.indexOf("] ") > 0)
+				{
+					text = text.mid(text.indexOf("] ") + 2);
+				}
+			}
+			line->setText(line->fontMetrics().elidedText(text, Qt::ElideRight, std::max(60, line->width() - 28)));
+		};
+		connect(console->model(), &QAbstractItemModel::rowsInserted, line, update);
+		update();
+
+		QDockWidget* consoleDock = m_window->findChild<QDockWidget*>("DockableConsole");
+		connect(line, &QPushButton::clicked, this, [consoleDock]()
+		        {
+			        if (consoleDock)
+			        {
+				        consoleDock->setVisible(!consoleDock->isVisible());
+			        } });
+	}
+}
+
 QQuickWidget* ccShell::createOverlay(const QString& qmlFile)
 {
 	QQuickWidget* overlay = new QQuickWidget(m_mdi);
@@ -747,7 +953,9 @@ void ccShell::layoutOverlays()
 	const QSize area = m_mdi->size();
 
 	m_viewBar->move(std::max(0, (area.width() - m_viewBar->width()) / 2), 12);
-	m_toolbar->move(std::max(0, (area.width() - m_toolbar->width()) / 2), std::max(0, area.height() - m_toolbar->height() - 16));
+	// (the 3D view draws its scale bar and axes in the bottom-right corner: keep clear of them)
+	const int toolbarX = std::min((area.width() - m_toolbar->width()) / 2, area.width() - m_toolbar->width() - 300);
+	m_toolbar->move(std::max(12, toolbarX), std::max(0, area.height() - m_toolbar->height() - 16));
 	m_palette->move(std::max(0, (area.width() - m_palette->width()) / 2), std::min(96, std::max(0, (area.height() - m_palette->height()) / 2)));
 
 	m_viewBar->raise();

@@ -54,6 +54,17 @@ QScrollBar::handle:horizontal:hover { background: @muted; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
 QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }
 
+QPushButton#shellSegment {
+	background: transparent; border: none; border-radius: 7px; padding: 5px 6px; color: @muted;
+}
+QPushButton#shellSegment:hover { background: @field; }
+QPushButton#shellSegment:checked { background: @sel; color: @text; font-weight: 600; }
+QPushButton#shellConsoleLine {
+	background: transparent; border: none; border-top: 1px solid @line; border-radius: 0;
+	padding: 8px 12px 2px 12px; color: @muted; text-align: left;
+}
+QPushButton#shellConsoleLine:hover { color: @text; }
+
 QStatusBar { background: @canvas; color: @muted; }
 QStatusBar::item { border: none; }
 

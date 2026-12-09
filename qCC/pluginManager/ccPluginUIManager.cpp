@@ -327,6 +327,7 @@ void ccPluginUIManager::setupActions()
 void ccPluginUIManager::setupMenus()
 {
 	m_pluginMenu = new QMenu(tr("Plugins"), m_parentWidget);
+	m_pluginMenu->setObjectName("menuPlugins"); // (the new shell lists this menu on its own tab)
 
 	m_glFilterMenu = new QMenu(tr("Shaders && Filters"), m_parentWidget);
 

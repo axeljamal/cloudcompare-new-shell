@@ -73,7 +73,8 @@ class ccShellCommandModel : public QAbstractListModel
 		PathRole,
 		ShortcutRole,
 		EnabledRole,
-		CheckedRole
+		CheckedRole,
+		GroupRole
 	};
 
 	ccShellCommandModel(QMainWindow* window, QObject* parent);
@@ -92,8 +93,24 @@ class ccShellCommandModel : public QAbstractListModel
 		return static_cast<int>(m_visible.size());
 	}
 
+	//! Which part of the menu bar is listed
+	enum Scope
+	{
+		AllCommands,
+		ToolsOnly,   //!< everything but the Plugins menu
+		PluginsOnly, //!< the Plugins menu
+	};
+	void setScope(Scope scope)
+	{
+		m_scope = scope;
+	}
+
 	//! Re-reads the menu bar (menus change when plugins load or files open)
 	Q_INVOKABLE void refresh();
+	//! Runs the command shown at the given row
+	Q_INVOKABLE void run(int row);
+	//! Keeps the enabled / ticked states of the rows up to date (for lists that stay on screen)
+	void setLive(bool live);
 	//! Returns the action shown at the given row (or null)
 	QAction* actionAt(int row) const;
 
@@ -107,6 +124,7 @@ class ccShellCommandModel : public QAbstractListModel
 		QPointer<QAction> action;
 		QString           title;
 		QString           path;
+		QString           group;
 	};
 
 	void applyFilter();
@@ -115,6 +133,8 @@ class ccShellCommandModel : public QAbstractListModel
 	QVector<Entry> m_all;
 	QVector<int>   m_visible;
 	QString        m_query;
+	Scope          m_scope = AllCommands;
+	class QTimer*  m_liveTimer = nullptr;
 };
 
 //! The shell itself
@@ -168,6 +188,7 @@ class ccShell : public QObject
 
 	void          applyTheme();
 	void          buildCards();
+	void          buildScenePanel();
 	void          buildOverlays();
 	void          layoutOverlays();
 	void          hideClassicToolbars();
@@ -184,4 +205,5 @@ class ccShell : public QObject
 	QQuickWidget*                  m_toolbar;
 	QQuickWidget*                  m_viewBar;
 	QQuickWidget*                  m_palette;
+	QVector<ccShellCommandModel*>   m_panelModels;
 };
