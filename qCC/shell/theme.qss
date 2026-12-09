@@ -97,3 +97,7 @@ QToolBar { background: @panel; border: none; spacing: 2px; padding: 2px; }
 QToolBar QToolButton { border: none; border-radius: 6px; padding: 3px; }
 QToolBar QToolButton:hover { background: @field; }
 QToolBar QToolButton:checked { background: @sel; }
+
+/* Properties: number boxes are always open as editors, and Qt keeps their text "selected":
+   only show the selection while the box really has the focus */
+QTreeView QAbstractSpinBox:!focus, QTreeView QLineEdit:!focus { selection-background-color: transparent; selection-color: @text; }

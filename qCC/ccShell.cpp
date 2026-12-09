@@ -66,7 +66,9 @@
 #include <QHelpEvent>
 #include <QHeaderView>
 #include <QTreeView>
+#include <QComboBox>
 #include <QDialog>
+#include <QScrollBar>
 #include <QToolBar>
 #include <QWidgetAction>
 #include <QToolButton>
@@ -125,6 +127,43 @@ namespace
 			}
 			return image;
 		}
+	};
+
+	//! Keeps the value column of Properties as wide as the room left by the name column
+	/** The header's own stretch modes do not hold here: the columns are reset to their
+	    default widths each time the list is refilled (see ccDBRoot::showPropertiesView). **/
+	class ValueColumnFitter : public QObject
+	{
+	  public:
+		explicit ValueColumnFitter(QTreeView* view)
+		    : QObject(view)
+		    , m_view(view)
+		{
+		}
+
+		static void Fit(QTreeView* view)
+		{
+			QHeaderView* header = view->header();
+			if (header->count() > 1)
+			{
+				header->setStretchLastSection(false);
+				header->setSectionResizeMode(1, QHeaderView::Fixed);
+				header->resizeSection(1, std::max(60, view->viewport()->width() - header->sectionSize(0)));
+			}
+		}
+
+	  protected:
+		bool eventFilter(QObject* watched, QEvent* event) override
+		{
+			if (event->type() == QEvent::Resize)
+			{
+				Fit(m_view);
+			}
+			return QObject::eventFilter(watched, event);
+		}
+
+	  private:
+		QTreeView* m_view;
 	};
 
 	//! Shows the whole text of a cell that is cut off (Properties, scene list)
@@ -562,6 +601,14 @@ bool ccShell::Enabled()
 	return s_enabled;
 }
 
+void ccShell::FitValueColumn(QTreeView* properties)
+{
+	if (properties && Enabled())
+	{
+		ValueColumnFitter::Fit(properties);
+	}
+}
+
 QString ccShell::AttentionButtonStyle()
 {
 	return Enabled() ? QStringLiteral("color: #FFFFFF; background-color: #B5532F; border-color: #B5532F; font-weight: 600;")
@@ -901,8 +948,11 @@ void ccShell::buildCards()
 	// at the right and there is no sideways scrolling
 	if (QTreeView* properties = m_window->findChild<QTreeView*>("propertiesTreeView"))
 	{
-		properties->header()->setStretchLastSection(true);
+		properties->viewport()->installEventFilter(new ValueColumnFitter(properties));
 		properties->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		// (the room for the scroll bar is always kept: when it appeared, the editors already open
+		// stayed 10 px too wide and their arrows were cut off)
+		properties->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
 		if (QDockWidget* dock = m_window->findChild<QDockWidget*>("DockableProperties"))
 		{
 			dock->setMinimumWidth(340);

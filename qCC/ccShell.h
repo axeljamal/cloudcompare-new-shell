@@ -28,6 +28,7 @@
 #include <QVariantMap>
 #include <QVector>
 
+class QTreeView;
 class QAction;
 class QMainWindow;
 class QMdiArea;
@@ -154,6 +155,9 @@ class ccShell : public QObject
 	//! Style sheet of a button that asks for attention ("the grid is out of date: update it")
 	/** Classic interface: white on red, as before. New shell: the accent colour. **/
 	static QString AttentionButtonStyle();
+
+	//! Gives the value column of Properties the room left by the name column (new shell only)
+	static void FitValueColumn(QTreeView* properties);
 	//! Call once, after the plugins are loaded and before the window is shown
 	static void Install(QMainWindow* window);
 	//! Call once, right after the window is first shown

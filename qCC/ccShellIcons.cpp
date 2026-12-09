@@ -28,6 +28,10 @@
 #include <QPainter>
 #include <QDirIterator>
 #include <QFileInfo>
+#include <QAbstractProxyModel>
+#include <QLineEdit>
+#include <QStandardItemModel>
+#include <QAbstractItemView>
 #include <QPixmap>
 #include <QRegularExpression>
 #include <QSvgRenderer>
@@ -144,6 +148,9 @@ namespace
 			// --- general ----------------------------------------------------
 			b["ccPlus"]        = "<path d='M12 5v14M5 12h14'/>";
 			// --- plugin dialogs and plugin commands (resources under :/CC/plugin/<name>/images) ---
+			b["std_plugin"]        = "<path d='M9 4h3v2.2a1.8 1.8 0 1 0 3 0V4h4v5h-2.2a1.8 1.8 0 1 0 0 3H19v7h-5v-2.2a1.8 1.8 0 1 0-3 0V19H5v-5h2.2a1.8 1.8 0 1 0 0-3H5V4z'/>";
+			b["gl_plugin"]         = "<circle cx='12' cy='12' r='8'/><path d='M12 4a8 8 0 0 1 0 16z' fill='$c' stroke='none'/>";
+			b["io_plugin"]         = "<path d='M4 9h13M13 5l4 4-4 4M20 15H7M11 11l-4 4 4 4'/>";
 			b["iconSwap"]          = c_swap;
 			b["iconLoad"]          = c_folder;
 			b["iconSave"]          = c_save;
@@ -365,7 +372,52 @@ namespace
 					}
 				}
 
-				if (QComboBox* combo = qobject_cast<QComboBox*>(watched))
+				if (QAbstractItemView* view = qobject_cast<QAbstractItemView*>(watched))
+				{
+					// (lists filled with items that carry their own picture, e.g. the plugin list)
+					QAbstractItemModel* model = view->model();
+					while (QAbstractProxyModel* proxy = qobject_cast<QAbstractProxyModel*>(model))
+					{
+						model = proxy->sourceModel();
+					}
+					if (QStandardItemModel* items = qobject_cast<QStandardItemModel*>(model))
+					{
+						for (int row = 0; row < items->rowCount(); ++row)
+						{
+							for (int column = 0; column < items->columnCount(); ++column)
+							{
+								QStandardItem* item = items->item(row, column);
+								const QIcon    icon = item ? item->icon() : QIcon();
+								if (!icon.isNull())
+								{
+									const QIcon themed = ccShellIcons::Themed(icon);
+									if (themed.cacheKey() != icon.cacheKey())
+									{
+										item->setIcon(themed);
+									}
+								}
+							}
+						}
+					}
+				}
+				else if (QLineEdit* edit = qobject_cast<QLineEdit*>(watched))
+				{
+					// (the magnifier of search fields)
+					const QList<QAction*> actions = edit->actions();
+					for (QAction* action : actions)
+					{
+						const QIcon icon = action->icon();
+						if (!icon.isNull())
+						{
+							const QIcon themed = ccShellIcons::Themed(icon);
+							if (themed.cacheKey() != icon.cacheKey())
+							{
+								action->setIcon(themed);
+							}
+						}
+					}
+				}
+				else if (QComboBox* combo = qobject_cast<QComboBox*>(watched))
 				{
 					// (drop-down entries, e.g. the column types of the text file import)
 					for (int i = 0; i < combo->count(); ++i)
@@ -434,8 +486,8 @@ void ccShellIcons::Install()
 		}
 	}
 
-	// plugins keep their pictures under their own prefix (:/CC/plugin/<name>/images/<icon>.png)
-	QDirIterator it(QStringLiteral(":/CC/plugin"), QDir::Files, QDirIterator::Subdirectories);
+	// plugins and the plugin manager keep their pictures under their own prefix (:/CC/plugin/<name>/images/<icon>.png)
+	QDirIterator it(QStringLiteral(":/CC"), QDir::Files, QDirIterator::Subdirectories);
 	while (it.hasNext())
 	{
 		const QString path = it.next();

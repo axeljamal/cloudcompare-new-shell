@@ -17,6 +17,7 @@
 
 #include "ccDBRoot.h"
 
+#include "ccShell.h"
 #include "ccShellIcons.h"
 
 // Local
@@ -1112,6 +1113,7 @@ void ccDBRoot::showPropertiesView(ccHObject* obj)
 
 	m_propertiesTreeWidget->setEnabled(true);
 	m_propertiesTreeWidget->setColumnWidth(0, c_propViewLeftColumnWidth);
+	ccShell::FitValueColumn(m_propertiesTreeWidget); // (new shell: editors are never cut off at the right)
 	// m_propertiesTreeWidget->setColumnWidth(1, m_propertiesTreeWidget->width() - c_propViewLeftColumnWidth);
 }
 
