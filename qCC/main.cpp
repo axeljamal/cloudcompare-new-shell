@@ -18,6 +18,7 @@
 // Local
 #include "ccApplication.h"
 #include "ccCommandLineParser.h"
+#include "ccShell.h"
 #include "mainwindow.h"
 
 // CCAppCommon
@@ -241,7 +242,9 @@ int main(int argc, char** argv)
 			return EXIT_FAILURE;
 		}
 		mainWindow->initPlugins();
+		ccShell::Install(mainWindow); // new interface (unless the classic one is requested)
 		mainWindow->show();
+		ccShell::AfterShow();
 		QCoreApplication::processEvents();
 
 		// show current Global Shift parameters in Console

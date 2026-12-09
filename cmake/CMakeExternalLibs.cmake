@@ -15,6 +15,9 @@ find_package( Qt6
         OpenGL
 		OpenGLWidgets
         PrintSupport
+        Qml
+        Quick
+        QuickWidgets
         Svg
         Widgets
     REQUIRED

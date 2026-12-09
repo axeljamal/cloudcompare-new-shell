@@ -16,6 +16,7 @@
 // ##########################################################################
 
 #include "mainwindow.h"
+#include "ccShell.h"
 
 // Local
 #include "ccAboutDialog.h"
@@ -6847,7 +6848,7 @@ void MainWindow::restoreGUIElementsPos()
 {
 	QSettings settings;
 
-	QVariant previousState = settings.value(ccPS::MainWinState());
+	QVariant previousState = settings.value(ccShell::WindowStateKey());
 	if (previousState.isValid())
 	{
 		restoreState(previousState.toByteArray());
@@ -6938,7 +6939,7 @@ void MainWindow::saveGUIElementsPos()
 	// save the state as settings
 	QSettings settings;
 	settings.setValue(ccPS::MainWinGeom(), saveGeometry());
-	settings.setValue(ccPS::MainWinState(), saveState());
+	settings.setValue(ccShell::WindowStateKey(), saveState());
 }
 
 void MainWindow::moveEvent(QMoveEvent* event)

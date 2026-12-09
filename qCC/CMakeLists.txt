@@ -63,6 +63,10 @@ target_link_libraries( ${PROJECT_NAME}
 		Qt6::Widgets
 		Qt6::OpenGLWidgets
 		Qt6::OpenGL
+		Qt6::Svg
+		Qt6::Qml
+		Qt6::Quick
+		Qt6::QuickWidgets
 )
 
 if( CCCORELIB_USE_QT_CONCURRENT )

@@ -1,0 +1,65 @@
+/* New shell theme. @tokens are replaced in ccShell::applyTheme().
+   Most widgets are coloured through the Fusion style + palette set there;
+   this sheet only covers what the palette cannot express. */
+
+QMainWindow { background: @canvas; }
+QMainWindow::separator { background: transparent; width: 8px; height: 8px; }
+QMdiArea { border: none; }
+
+QFrame#shellCard { background: @panel; border: 1px solid @line; border-radius: 12px; }
+QLabel#shellCardTitle { color: @text; font-weight: 600; padding: 10px 12px 4px 12px; }
+QFrame#shellCard QTreeView, QFrame#shellCard QListWidget, QFrame#shellCard QTableView {
+	background: @panel; border: none;
+}
+QFrame#shellCard QTreeView::item:selected, QFrame#shellCard QListWidget::item:selected {
+	background: @sel; color: @text;
+}
+
+QPushButton {
+	background: @panel; color: @text; border: 1px solid @line; border-radius: 7px;
+	padding: 5px 14px; min-height: 18px;
+}
+QPushButton:hover { background: @field; }
+QPushButton:pressed { background: @sel; }
+QPushButton:default { background: @accent; color: #FFFFFF; border-color: @accent; }
+QPushButton:disabled { color: @muted; background: @field; }
+QPushButton:focus { border-color: @accent; }
+
+QLineEdit, QPlainTextEdit, QTextEdit {
+	background: @field; color: @text; border: 1px solid @line; border-radius: 7px;
+	padding: 3px 8px; selection-background-color: @accent; selection-color: #FFFFFF;
+}
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus { border-color: @accent; }
+
+QGroupBox { border: 1px solid @line; border-radius: 10px; margin-top: 12px; padding-top: 8px; }
+QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color: @muted; }
+
+QTabWidget::pane { border: 1px solid @line; border-radius: 10px; }
+QTabBar::tab { padding: 6px 14px; margin: 2px; border: none; border-radius: 7px; color: @muted; }
+QTabBar::tab:selected { background: @sel; color: @text; }
+QTabBar::tab:hover:!selected { background: @field; }
+
+QHeaderView::section {
+	background: @panel; color: @muted; border: none; border-bottom: 1px solid @line; padding: 4px 8px;
+}
+
+QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
+QScrollBar::handle:vertical { background: @line; border-radius: 3px; min-height: 28px; }
+QScrollBar::handle:vertical:hover { background: @muted; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
+QScrollBar::handle:horizontal { background: @line; border-radius: 3px; min-width: 28px; }
+QScrollBar::handle:horizontal:hover { background: @muted; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }
+
+QStatusBar { background: @canvas; color: @muted; }
+QStatusBar::item { border: none; }
+
+QToolTip { background: @text; color: @panel; border: none; padding: 4px 8px; }
+
+QToolBar { background: @panel; border: none; spacing: 2px; padding: 2px; }
+QToolBar QToolButton { border: none; border-radius: 6px; padding: 3px; }
+QToolBar QToolButton:hover { background: @field; }
+QToolBar QToolButton:checked { background: @sel; }
