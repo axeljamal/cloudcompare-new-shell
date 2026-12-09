@@ -20,6 +20,12 @@
 //                       snap <label>            record scene list, properties, console
 
 #include <QAbstractButton>
+#include <QAbstractSlider>
+#include <QAbstractSpinBox>
+#include <QComboBox>
+#include <QLineEdit>
+#include <QPlainTextEdit>
+#include <QTextEdit>
 #include <QAbstractItemModel>
 #include <QAction>
 #include <QApplication>
@@ -266,6 +272,76 @@ namespace
 			return ok;
 		}
 
+		//! Describes a dialog: its class and every named input control with its value and state
+		/** compare.py checks that these are the same in every build: a dialog the new shell
+		    re-arranges must keep all its controls, with the same values. **/
+		static QJsonObject describe(QDialog* dialog)
+		{
+			QMap<QString, QJsonObject> byName;
+			for (QWidget* widget : dialog->findChildren<QWidget*>())
+			{
+				const QString name = widget->objectName();
+				if (name.isEmpty() || name.startsWith("qt_"))
+				{
+					continue;
+				}
+				QString value;
+				if (QAbstractSpinBox* spin = qobject_cast<QAbstractSpinBox*>(widget))
+				{
+					value = spin->text();
+				}
+				else if (QComboBox* combo = qobject_cast<QComboBox*>(widget))
+				{
+					value = combo->currentText();
+				}
+				else if (QAbstractButton* button = qobject_cast<QAbstractButton*>(widget))
+				{
+					if (!button->isCheckable())
+					{
+						continue;
+					}
+					value = button->isChecked() ? "true" : "false";
+				}
+				else if (QLineEdit* line = qobject_cast<QLineEdit*>(widget))
+				{
+					value = line->text();
+				}
+				else if (QAbstractSlider* slider = qobject_cast<QAbstractSlider*>(widget))
+				{
+					value = QString::number(slider->value());
+				}
+				else if (QPlainTextEdit* plain = qobject_cast<QPlainTextEdit*>(widget))
+				{
+					value = plain->toPlainText();
+				}
+				else if (QTextEdit* text = qobject_cast<QTextEdit*>(widget))
+				{
+					value = text->toPlainText();
+				}
+				else
+				{
+					continue;
+				}
+				QJsonObject control;
+				control["name"]    = name;
+				control["class"]   = QString(widget->metaObject()->className());
+				control["value"]   = value;
+				control["enabled"] = widget->isEnabledTo(dialog);
+				control["visible"] = widget->isVisibleTo(dialog);
+				byName.insert(name, control); // (sorted by name)
+			}
+			QJsonArray controls;
+			for (const QJsonObject& control : byName)
+			{
+				controls.append(control);
+			}
+			QJsonObject out;
+			out["class"]    = QString(dialog->metaObject()->className());
+			out["title"]    = dialog->windowTitle();
+			out["controls"] = controls;
+			return out;
+		}
+
 		//! Accepts the dialog in front (default values); returns its description
 		QString answer(QWidget* modal)
 		{
@@ -305,6 +381,7 @@ namespace
 			else if (QDialog* dialog = qobject_cast<QDialog*>(modal))
 			{
 				++m_dialogsInStep;
+				m_dialogInfo.append(describe(dialog));
 				if (m_dialogsInStep > 6)
 				{
 					dialog->reject();
@@ -367,6 +444,17 @@ namespace
 				result["step"]     = m_current;
 				result["note"]     = m_note;
 				result["dialogs"]  = m_dialogs;
+				// (dialogs that stay open without blocking, e.g. the distance computation, are described here)
+				for (QWidget* top : QApplication::topLevelWidgets())
+				{
+					QDialog* dialog = qobject_cast<QDialog*>(top);
+					if (dialog && dialog->isVisible() && !qobject_cast<QProgressDialog*>(dialog))
+					{
+						m_dialogInfo.append(describe(dialog));
+					}
+				}
+				result["dialogInfo"] = m_dialogInfo;
+				m_dialogInfo         = QJsonArray();
 				m_results.append(result);
 				m_current.clear();
 				m_note.clear();
@@ -489,6 +577,7 @@ namespace
 		QString      m_note;
 		QString      m_choice;
 		QJsonArray   m_dialogs;
+		QJsonArray   m_dialogInfo;
 		QJsonArray   m_results;
 		QJsonObject  m_dumps;
 		QJsonObject  m_active;

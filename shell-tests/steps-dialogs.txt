@@ -1,0 +1,25 @@
+# The dialogs rebuilt in stage 3 (docs/superpowers/specs/2026-12-09-dialogs-design.md), opened one by one.
+# The probe records every named control of each dialog; compare.py checks they are the same in every build.
+dump file-loaded
+select 0.0
+run actionClone
+snap cloned
+select 0.0
+run actionComputeNormals
+select 0.0
+run actionSubsample
+select 0.0
+run actionSORFilter
+select 0.0
+run actionNoiseFilter
+select 0.0
+run actionApplyTransformation
+select 0.0
+run actionApplyScale
+select 0.0
+run actionComputeOctree
+select 0.0 1
+run actionRegister
+select 0.0 1
+run actionCloudCloudDist
+snap end

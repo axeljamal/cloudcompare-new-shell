@@ -10,6 +10,8 @@ Checks, per pair (original is the reference when it exists, else classic):
              menu, otherwise the shortcut would be dead
   session    every scripted step gives the same dialogs, scene list, properties and
              console output
+  controls   every dialog met on the way has the same named controls, with the same
+             values and enabled / visible states (a tidied dialog must not lose or change one)
 Exit code 1 if anything differs.
 """
 import json, os, re, sys
@@ -55,7 +57,7 @@ def norm(line):
 def compare(ref_name, new_name):
     ref, new = runs[ref_name], runs[new_name]
     notes = []
-    problems = {'commands': [], 'reachable': [], 'shortcuts': [], 'search': [], 'session': []}
+    problems = {'commands': [], 'reachable': [], 'shortcuts': [], 'search': [], 'session': [], 'controls': []}
     shell = new_name == 'shell'
 
     for label, ref_dump in ref['dumps'].items():
@@ -110,6 +112,27 @@ def compare(ref_name, new_name):
                     problems['session'].append(f'"{a["step"]}" {field}: {ref_name} only {only_a} / {new_name} only {only_b}')
                 else:
                     problems['session'].append(f'"{a["step"]}" {field}: {x!r} -> {y!r}')
+    # dialogs: same named controls, same values and states
+    for a, b in zip(ref['steps'], new['steps']):
+        if 'dialogInfo' not in a or 'dialogInfo' not in b:
+            problems['controls'].append(f'"{a["step"]}": controls not recorded (old probe?)')
+            break
+        da, db = a['dialogInfo'], b['dialogInfo']
+        if [d['class'] for d in da] != [d['class'] for d in db]:
+            continue  # (a different set of dialogs is already reported under 'session')
+        for x, y in zip(da, db):
+            cx = {c['name']: c for c in x['controls']}
+            cy = {c['name']: c for c in y['controls']}
+            for name in sorted(set(cx) | set(cy)):
+                if name not in cx or name not in cy:
+                    problems['controls'].append(f'"{a["step"]}" {x["class"]}: control {name} only in {ref_name if name in cx else new_name}')
+                    continue
+                for field in ('class', 'value', 'enabled', 'visible'):
+                    u, v = cx[name][field], cy[name][field]
+                    if field == 'value':
+                        u, v = norm(u), norm(v)
+                    if u != v:
+                        problems['controls'].append(f'"{a["step"]}" {x["class"]}: {name} {field}: {u!r} -> {v!r}')
     def stream(run):
         lines = []
         for s in run['steps']:
