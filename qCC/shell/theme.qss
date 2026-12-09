@@ -7,6 +7,10 @@ QMainWindow::separator { background: transparent; width: 8px; height: 8px; }
 QMdiArea { border: none; }
 
 QFrame#shellCard { background: @panel; border: 1px solid @line; border-radius: 12px; }
+QLabel#shellSectionHeader {
+	background: @panel; color: @muted; font-weight: 600;
+	padding: 6px 2px 2px 2px; border-bottom: 1px solid @line;
+}
 QLabel#shellCardTitle { color: @text; font-weight: 600; padding: 10px 12px 4px 12px; }
 QFrame#shellCard QTreeView, QFrame#shellCard QListWidget, QFrame#shellCard QTableView {
 	background: @panel; border: none;

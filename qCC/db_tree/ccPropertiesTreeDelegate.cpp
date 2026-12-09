@@ -18,6 +18,7 @@
 #include "ccPropertiesTreeDelegate.h"
 
 // Local
+#include "ccShell.h"
 #include "mainwindow.h"
 #include "matrixDisplayDlg.h"
 #include "sfEditDlg.h"
@@ -1393,7 +1394,14 @@ QWidget* ccPropertiesTreeDelegate::createEditor(QWidget*                    pare
 	case TREE_VIEW_HEADER:
 	{
 		QLabel* headerLabel = new QLabel(parent);
-		headerLabel->setStyleSheet(SEPARATOR_STYLESHEET);
+		if (ccShell::Enabled())
+		{
+			headerLabel->setObjectName("shellSectionHeader"); // (styled in shell/theme.qss)
+		}
+		else
+		{
+			headerLabel->setStyleSheet(SEPARATOR_STYLESHEET);
+		}
 
 		// no signal connection, it's a display-only widget
 

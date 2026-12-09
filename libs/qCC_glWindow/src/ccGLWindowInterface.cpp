@@ -5796,6 +5796,10 @@ void ccGLWindowInterface::drawForeground(CC_DRAW_CONTEXT& CONTEXT, RenderingPara
 
 				for (const auto& message : m_messagesToDisplay)
 				{
+					// (renderText leaves the current colour white: without this, every message after
+					// the first one is drawn white, which can't be read on a light background)
+					glColor3ubv_safe<ccQOpenGLFunctions>(glFunc, textCol);
+
 					uint16_t textureID = 0;
 					if (message.type != CUSTOM_MESSAGE)
 					{
