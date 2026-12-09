@@ -650,6 +650,9 @@ void ccShell::Install(QMainWindow* window)
 
 void ccShell::AfterShow()
 {
+	// (the picture aid also works in classic mode: shell-tests/dialog-shots.sh compares the two)
+	RunShotAid(MainWindow::TheInstance());
+
 	if (!s_instance)
 	{
 		return;
@@ -697,17 +700,22 @@ void ccShell::AfterShow()
 		std::_Exit(0);
 	}
 
+}
+
+void ccShell::RunShotAid(QMainWindow* window)
+{
+	ccShell* shell = s_instance; // (null in classic mode)
 	// development aid: CC_SHELL_SHOT=<file.png> saves a picture of the window, then quits
 	const QString shot = qEnvironmentVariable("CC_SHELL_SHOT");
 	if (!shot.isEmpty())
 	{
 		const int delay = qEnvironmentVariableIntValue("CC_SHELL_SHOT_DELAY");
 		const int tab = qEnvironmentVariableIntValue("CC_SHELL_SHOT_TAB");
-		if (tab > 0)
+		if (tab > 0 && shell)
 		{
-			QTimer::singleShot(1200, shell, [shell, tab]()
+			QTimer::singleShot(1200, window, [window, tab]()
 			                   {
-				                   const QList<QPushButton*> segments = shell->m_window->findChildren<QPushButton*>("shellSegment");
+				                   const QList<QPushButton*> segments = window->findChildren<QPushButton*>("shellSegment");
 				                   if (tab < segments.size())
 				                   {
 					                   segments[tab]->click();
@@ -716,7 +724,7 @@ void ccShell::AfterShow()
 		// (CC_SHELL_SHOT_SELECT selects the first loaded entity, CC_SHELL_SHOT_ACTION then runs a command by name)
 		if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_SELECT"))
 		{
-			QTimer::singleShot(1500, shell, []()
+			QTimer::singleShot(1500, window, []()
 			                   {
 				                   // (CC_SHELL_SHOT_SELECT=2: the first entity of the first two files, for two-cloud tools)
 				                   QTreeView* tree = MainWindow::TheInstance()->findChild<QTreeView*>("dbTreeView");
@@ -730,15 +738,15 @@ void ccShell::AfterShow()
 			const QString actionName = qEnvironmentVariable("CC_SHELL_SHOT_ACTION");
 			if (!actionName.isEmpty())
 			{
-				QTimer::singleShot(2500, shell, [shell, actionName]()
+				QTimer::singleShot(2500, window, [window, actionName]()
 				                   {
-					                   if (QAction* classic = shell->m_window->findChild<QAction*>(actionName))
+					                   if (QAction* classic = window->findChild<QAction*>(actionName))
 					                   {
 						                   classic->trigger();
 						                   return;
 					                   }
 					                   // (plugin commands have no object name: look for the text of a menu entry)
-					                   const QList<QMenu*> menus = shell->m_window->findChildren<QMenu*>();
+					                   const QList<QMenu*> menus = window->findChildren<QMenu*>();
 					                   for (QMenu* menu : menus)
 					                   {
 						                   const QList<QAction*> actions = menu->actions();
@@ -754,7 +762,7 @@ void ccShell::AfterShow()
 				// (CC_SHELL_SHOT_ACCEPT: accept the first dialog, e.g. "choose role", to reach the one behind it)
 				if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_ACCEPT"))
 				{
-					QTimer::singleShot(3500, shell, []()
+					QTimer::singleShot(3500, window, []()
 					                   {
 						                   if (QDialog* first = qobject_cast<QDialog*>(QApplication::activeModalWidget()))
 						                   {
@@ -763,12 +771,12 @@ void ccShell::AfterShow()
 				}
 			}
 		}
-		if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_PALETTE"))
+		if (shell && qEnvironmentVariableIsSet("CC_SHELL_SHOT_PALETTE"))
 		{
 			QTimer::singleShot(1500, shell, [shell]()
 			                   { shell->openPalette(); });
 		}
-		QTimer::singleShot(delay > 0 ? delay : 3500, shell, [shell, shot]()
+		QTimer::singleShot(delay > 0 ? delay : 3500, window, [window, shot]()
 		                   {
 			                   // (a dialog in front is what we want to look at)
 			                   // (test: CC_SHELL_SHOT_FOCUS=<n> presses Tab n times in the front dialog, to show the focus ring)
@@ -808,8 +816,32 @@ void ccShell::AfterShow()
 					                   front = top;
 				                   }
 			                   }
-			                   (front ? front : shell->m_window)->grab().save(shot);
-			                   std::_Exit(0); /* (skips the "quit?" prompt) */ });
+			                   // (an inactive window is drawn differently, e.g. no focus ring: wait until it is the active one,
+			                   //  so that two pictures of the same dialog are the same, see shell-tests/dialog-shots.sh)
+			                   QWidget* target = front ? front : window;
+			                   QTimer*  poll   = new QTimer(window);
+			                   int*     tries  = new int(0);
+			                   QObject::connect(poll, &QTimer::timeout, window, [target, poll, tries, shot]()
+			                                    {
+				                                    const bool active = QGuiApplication::applicationState() == Qt::ApplicationActive && target->isActiveWindow();
+				                                    if (!active && ++*tries < 60)
+				                                    {
+					                                    target->raise();
+					                                    target->activateWindow();
+					                                    return;
+				                                    }
+				                                    poll->stop();
+				                                    // (a blinking caret or a selection would differ from one picture to the next;
+				                                    //  the wait lets the native style finish its activation animations)
+				                                    if (!qEnvironmentVariableIsSet("CC_SHELL_SHOT_FOCUS") && QApplication::focusWidget())
+				                                    {
+					                                    QApplication::focusWidget()->clearFocus();
+				                                    }
+				                                    QTimer::singleShot(1500, target, [target, shot]()
+				                                                       {
+					                                                       target->grab().save(shot);
+					                                                       std::_Exit(0); /* (skips the "quit?" prompt) */ }); });
+			                   poll->start(100); });
 	}
 }
 

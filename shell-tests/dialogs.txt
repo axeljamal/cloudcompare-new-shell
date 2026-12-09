@@ -1,0 +1,10 @@
+normals|actionComputeNormals|1|bin
+subsample|actionSubsample|1|bin
+sor|actionSORFilter|1|bin
+noise|actionNoiseFilter|1|bin
+distance-c2c|actionCloudCloudDist|2|bin||accept
+register|actionRegister|2|bin
+transform|actionApplyTransformation|1|bin
+scale|actionApplyScale|1|bin
+octree|actionComputeOctree|1|bin
+ascii-open||0|text

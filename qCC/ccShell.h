@@ -162,6 +162,8 @@ class ccShell : public QObject
 	static void Install(QMainWindow* window);
 	//! Call once, right after the window is first shown
 	static void AfterShow();
+	//! Development aid (CC_SHELL_SHOT=<png> and friends): saves a picture of the window or the front dialog, then quits
+	static void RunShotAid(QMainWindow* window);
 
 	QVariantMap colors() const
 	{
