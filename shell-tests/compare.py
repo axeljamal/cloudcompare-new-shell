@@ -12,6 +12,7 @@ Checks, per pair (original is the reference when it exists, else classic):
              console output
   controls   every dialog met on the way has the same named controls, with the same
              values and enabled / visible states (a tidied dialog must not lose or change one)
+  tidy       the new shell tidies every dialog but those in NOT_TIDIED, once, and nothing is cut off
 Exit code 1 if anything differs.
 """
 import json, os, re, sys
@@ -40,6 +41,15 @@ ALLOWED_CHANGE = {
 ENVIRONMENT = {
     'actionPasteCloudFromClipboard': 'enabled only when the clipboard holds text',
 }
+# dialogs the new shell does not tidy (qCC/ccShellDialogs.cpp), each with its reason
+NOT_TIDIED = {
+    'QInputDialog': 'a Qt standard dialog',
+    'ccRasterizeTool': 'interactive tool with its own preview, left for a later stage',
+    'ccClippingBoxTool': 'tool panel over the 3D view (ccOverlayDialog)',
+    'ccGraphicalSegmentationTool': 'tool panel over the 3D view (ccOverlayDialog)',
+    'ccGraphicalTransformationTool': 'tool panel over the 3D view (ccOverlayDialog)',
+    'ccPointPropertiesDlg': 'tool panel over the 3D view (ccOverlayDialog)',
+}
 # steps whose numbers come from random sampling (they differ from run to run in the same build)
 RANDOM_STEPS = ('run actionRegister',)
 
@@ -57,7 +67,7 @@ def norm(line):
 def compare(ref_name, new_name):
     ref, new = runs[ref_name], runs[new_name]
     notes = []
-    problems = {'commands': [], 'reachable': [], 'shortcuts': [], 'search': [], 'session': [], 'controls': []}
+    problems = {'commands': [], 'reachable': [], 'shortcuts': [], 'search': [], 'session': [], 'controls': [], 'tidy': []}
     shell = new_name == 'shell'
 
     for label, ref_dump in ref['dumps'].items():
@@ -121,6 +131,16 @@ def compare(ref_name, new_name):
         if [d['class'] for d in da] != [d['class'] for d in db]:
             continue  # (a different set of dialogs is already reported under 'session')
         for x, y in zip(da, db):
+            # the tidy-up: on in the new shell (once), off elsewhere, and nothing may end up cut off
+            want = shell and x['class'] not in NOT_TIDIED
+            if y.get('tidy') != want:
+                problems['tidy'].append(f'"{a["step"]}" {x["class"]}: {"not tidied" if want else "tidied, but should be left alone"}')
+            elif want and y.get('titles') != 1:
+                problems['tidy'].append(f'"{a["step"]}" {x["class"]}: {y.get("titles")} headings instead of 1')
+            if want and y.get('tabsCut'):
+                problems['tidy'].append(f'"{a["step"]}" {x["class"]}: not all tabs fit')
+            if y.get('clipped') and not x.get('clipped'):
+                problems['tidy'].append(f'"{a["step"]}" {x["class"]}: {y["clipped"]} sticks out of the dialog')
             cx = {c['name']: c for c in x['controls']}
             cy = {c['name']: c for c in y['controls']}
             for name in sorted(set(cx) | set(cy)):

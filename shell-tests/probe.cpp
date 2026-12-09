@@ -20,7 +20,11 @@
 //                       snap <label>            record scene list, properties, console
 
 #include <QAbstractButton>
+#include <QAbstractScrollArea>
 #include <QAbstractSlider>
+#include <QShowEvent>
+#include <QTabBar>
+#include <QLabel>
 #include <QAbstractSpinBox>
 #include <QComboBox>
 #include <QLineEdit>
@@ -339,6 +343,40 @@ namespace
 			out["class"]    = QString(dialog->metaObject()->className());
 			out["title"]    = dialog->windowTitle();
 			out["controls"] = controls;
+			// the new shell's dialog tidy-up (qCC/ccShellDialogs.cpp); always false / 0 in the other builds
+			out["tidy"]   = dialog->property("shellTidy").toBool();
+			out["titles"] = static_cast<int>(dialog->findChildren<QLabel*>("shellDialogTitle").size());
+			// a visible widget that sticks out of the dialog is cut off (content of scroll areas aside)
+			QString clipped;
+			for (QWidget* widget : dialog->findChildren<QWidget*>())
+			{
+				if (!widget->isVisibleTo(dialog) || widget->isWindow())
+				{
+					continue;
+				}
+				bool scrolled = false;
+				for (QWidget* up = widget->parentWidget(); up && up != dialog; up = up->parentWidget())
+				{
+					if (qobject_cast<QAbstractScrollArea*>(up) || up->isWindow())
+					{
+						scrolled = true;
+						break;
+					}
+				}
+				if (!scrolled && !dialog->rect().contains(QRect(widget->mapTo(dialog, QPoint(0, 0)), widget->size())))
+				{
+					clipped = widget->objectName().isEmpty() ? QString(widget->metaObject()->className()) : widget->objectName();
+					break;
+				}
+			}
+			out["clipped"] = clipped;
+			// tabs that do not fit are scrolled out of sight (the classic dialogs have a few of those)
+			bool tabsCut = false;
+			for (QTabBar* bar : dialog->findChildren<QTabBar*>())
+			{
+				tabsCut = tabsCut || (bar->isVisibleTo(dialog) && bar->sizeHint().width() > bar->parentWidget()->width());
+			}
+			out["tabsCut"] = tabsCut;
 			return out;
 		}
 
@@ -381,6 +419,12 @@ namespace
 			else if (QDialog* dialog = qobject_cast<QDialog*>(modal))
 			{
 				++m_dialogsInStep;
+				if (dialog->property("shellTidy").toBool())
+				{
+					// a dialog object can be shown again later: the tidy-up must not be applied twice
+					QShowEvent again;
+					QApplication::sendEvent(dialog, &again);
+				}
 				m_dialogInfo.append(describe(dialog));
 				if (m_dialogsInStep > 6)
 				{

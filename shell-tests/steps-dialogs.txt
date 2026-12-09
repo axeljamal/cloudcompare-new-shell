@@ -18,6 +18,8 @@ select 0.0
 run actionApplyScale
 select 0.0
 run actionComputeOctree
+select 0.0
+run actionAbout
 select 0.0 1
 run actionRegister
 select 0.0 1

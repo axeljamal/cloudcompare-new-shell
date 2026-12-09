@@ -150,3 +150,8 @@ QTreeView QDoubleSpinBox { min-width: 96px; }
 QTreeView QAbstractSpinBox:focus { padding: 0px 10px 0px 0px; }
 QTreeView QAbstractSpinBox::up-button, QTreeView QAbstractSpinBox::down-button { width: 11px; }
 QTreeView QAbstractSpinBox::up-arrow, QTreeView QAbstractSpinBox::down-arrow { width: 7px; height: 4px; }
+
+/* Dialogs tidied by ccShellDialogs: a heading, the selection under it, a rule above the buttons */
+QLabel#shellDialogTitle { color: @text; font-size: 16px; font-weight: 600; }
+QLabel#shellDialogSubtitle { color: @muted; font-size: 12px; }
+QFrame#shellDialogRule { background: @line; border: none; max-height: 1px; }

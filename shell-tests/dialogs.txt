@@ -1,3 +1,4 @@
+# name|action|select count|input|tab|accept   (ascii-open: not pixel-stable in classic mode, macOS shows or hides the table scroll bars depending on the pointer; it is compared by its controls instead)
 normals|actionComputeNormals|1|bin
 subsample|actionSubsample|1|bin
 sor|actionSORFilter|1|bin

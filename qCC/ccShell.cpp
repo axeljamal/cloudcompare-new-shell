@@ -19,6 +19,7 @@
 #include <cstdlib>
 
 // Local
+#include "ccShellDialogs.h"
 #include "ccShellIcons.h"
 #include "mainwindow.h"
 
@@ -865,6 +866,7 @@ ccShell::ccShell(QMainWindow* window)
 	buildScenePanel();
 	applyTheme();
 	connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &ccShell::applyTheme);
+	ccShellDialogs::Install(this); // (dialogs are tidied as they open)
 
 	// command search
 	{
