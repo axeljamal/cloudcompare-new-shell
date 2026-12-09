@@ -15,6 +15,8 @@ run actionNoiseFilter
 select 0.0
 run actionApplyTransformation
 select 0.0
+run actionApplyTransformation
+select 0.0
 run actionApplyScale
 select 0.0
 run actionComputeOctree
@@ -24,4 +26,11 @@ select 0.0 1
 run actionRegister
 select 0.0 1
 run actionCloudCloudDist
+snap cloud-cloud
+click cancelButton
+# cloud / mesh distance: the same dialog, with other options shown
+select 0.0
+run actionComputeMeshAA
+select 1 0.0.0
+run actionCloudMeshDist
 snap end

@@ -62,6 +62,7 @@
 #include <QStyleFactory>
 #include <QStyleHints>
 #include <QSvgRenderer>
+#include <QTabWidget>
 #include <QTimer>
 #include <QAbstractItemView>
 #include <QHelpEvent>
@@ -771,6 +772,28 @@ void ccShell::RunShotAid(QMainWindow* window)
 						                   } });
 				}
 			}
+		}
+		if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_DIALOG_TAB"))
+		{
+			// (test: show page <n> of the front dialog's tabs, 1 s before the picture)
+			QTimer::singleShot(qMax(500, (delay > 0 ? delay : 3500) - 1000), window, []()
+			                   {
+				                   QWidget* dialog = QApplication::activeModalWidget();
+				                   if (!dialog)
+				                   {
+					                   // (a dialog that is not modal, e.g. Distance computation)
+					                   for (QWidget* top : QApplication::topLevelWidgets())
+					                   {
+						                   if (qobject_cast<QDialog*>(top) && top->isVisible())
+						                   {
+							                   dialog = top;
+						                   }
+					                   }
+				                   }
+				                   if (QTabWidget* tabs = dialog ? dialog->findChild<QTabWidget*>() : nullptr)
+				                   {
+					                   tabs->setCurrentIndex(qEnvironmentVariableIntValue("CC_SHELL_SHOT_DIALOG_TAB"));
+				                   } });
 		}
 		if (shell && qEnvironmentVariableIsSet("CC_SHELL_SHOT_FLIP"))
 		{

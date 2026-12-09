@@ -16,6 +16,10 @@
 #ifndef CC_SHELL_DIALOGS_HEADER
 #define CC_SHELL_DIALOGS_HEADER
 
+#include <QList>
+#include <QString>
+#include <QStringList>
+
 class QDialog;
 class QWidget;
 class ccShell;
@@ -37,6 +41,45 @@ namespace ccShellDialogs
 	//! Gives the fields (number boxes, drop-downs, text fields) of each column of a container the same width
 	/** Their right edges then line up. Item views (tables, lists) are left alone. **/
 	void EqualiseFields(QWidget* container);
+
+	//! One line of a re-laid dialog: what stands on the left, what stands on the right
+	struct Row
+	{
+		QString     label;        //!< object name of the widget on the left (a label, or a tick box / radio button that carries the text); may be empty
+		QStringList controls;     //!< object names of the widgets on the right, placed left to right
+		bool        unit = false; //!< the widgets are containers moved whole (a frame the dialog's code enables or hides, a grid, a table)
+		                          //   (a row with neither label nor controls is a little air between two groups of rows)
+	};
+
+	//! The rows of one container
+	struct Block
+	{
+		QString    container; //!< object name of the group box / tab page / frame whose layout is replaced; empty = the dialog itself
+		QList<Row> rows;
+	};
+
+	//! How to re-lay the most-used dialogs in one aligned column (labels left, values right)
+	/** The existing widgets are moved, never recreated, and their texts are not edited:
+	    the dialog's own code keeps working on them. **/
+	struct Recipe
+	{
+		QList<Block> blocks;
+		bool         titleOnDefaultButton = false; //!< the OK button of a standard button box reads as the dialog's title ("Compute normals")
+		bool         wide                 = false; //!< a wide dialog around a table: it keeps its size, the table takes the spare height, and values stand next to their labels (not at the right edge)
+	};
+
+	//! Registers the recipe of a dialog class
+	void Register(const char* className, const Recipe& recipe);
+
+	//! Applies the recipe registered for this dialog's class
+	/** 
+eturn false if there is none, or if it refuses: a named input control of the dialog that the
+	    recipe does not list (or a listed widget that does not exist) means the dialog has changed
+	    since the recipe was written; it is then left as it is, and a warning is logged. **/
+	bool ApplyRecipe(QDialog* dialog);
+
+	//! Registers every recipe (ccShellRecipes.cpp)
+	void RegisterAllRecipes();
 
 	//! Whether a dialog is left alone (Qt's standard dialogs, tool panels over the 3D view, interactive tools)
 	bool IsSkipped(const QDialog* dialog);

@@ -4,8 +4,14 @@ subsample|actionSubsample|1|bin
 sor|actionSORFilter|1|bin
 noise|actionNoiseFilter|1|bin
 distance-c2c|actionCloudCloudDist|2|bin||accept
+distance-c2c-local|actionCloudCloudDist|2|bin|1|accept
+distance-c2c-approx|actionCloudCloudDist|2|bin|2|accept
 register|actionRegister|2|bin
+register-research|actionRegister|2|bin|1
 transform|actionApplyTransformation|1|bin
+transform-axis|actionApplyTransformation|1|bin|1
+transform-euler|actionApplyTransformation|1|bin|2
+transform-fromto|actionApplyTransformation|1|bin|3
 scale|actionApplyScale|1|bin
 octree|actionComputeOctree|1|bin
 ascii-open||0|text

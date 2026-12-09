@@ -26,6 +26,7 @@
 #include <QImage>
 #include <QShowEvent>
 #include <QTabBar>
+#include <QTabWidget>
 #include <QLabel>
 #include <QAbstractSpinBox>
 #include <QComboBox>
@@ -348,6 +349,7 @@ namespace
 			// the new shell's dialog tidy-up (qCC/ccShellDialogs.cpp); always false / 0 in the other builds
 			out["tidy"]   = dialog->property("shellTidy").toBool();
 			out["titles"] = static_cast<int>(dialog->findChildren<QLabel*>("shellDialogTitle").size());
+			out["recipe"] = dialog->property("shellRecipe").toBool(); // (re-laid in one aligned column)
 			// a visible widget that sticks out of the dialog is cut off (content of scroll areas aside)
 			QString clipped;
 			for (QWidget* widget : dialog->findChildren<QWidget*>())
@@ -379,6 +381,9 @@ namespace
 				tabsCut = tabsCut || (bar->isVisibleTo(dialog) && bar->sizeHint().width() > bar->parentWidget()->width());
 			}
 			out["tabsCut"] = tabsCut;
+			// the page a tabbed dialog opens on (some remember the last one used)
+			const QTabWidget* tabs = dialog->findChild<QTabWidget*>();
+			out["tab"]             = tabs ? tabs->currentIndex() : -1;
 			// group boxes that still draw a frame (the tidy-up turns them into plain sections):
 			// the box is painted without its children, and its bottom edge compared with its inside
 			int boxes = 0;

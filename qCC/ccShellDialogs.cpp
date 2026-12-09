@@ -21,9 +21,14 @@
 
 // qCC_db
 #include <ccHObject.h>
+#include <ccLog.h>
+
+#include <cstdio>
 
 // Qt
+#include <QAbstractButton>
 #include <QAbstractItemView>
+#include <QAbstractSlider>
 #include <QAbstractSpinBox>
 #include <QApplication>
 #include <QBoxLayout>
@@ -39,11 +44,13 @@
 #include <QFrame>
 #include <QGridLayout>
 #include <QGroupBox>
+#include <QHash>
 #include <QInputDialog>
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QScrollArea>
@@ -52,6 +59,7 @@
 #include <QStyle>
 #include <QTabBar>
 #include <QTabWidget>
+#include <QTextEdit>
 
 namespace
 {
@@ -59,6 +67,7 @@ namespace
 	constexpr int c_sideMargin  = 20;
 	constexpr int c_edgeMargin  = 16; // top and bottom
 	constexpr int c_rowSpacing  = 8;
+	constexpr int c_sectionSpacing = 14;
 	constexpr int c_headerGap   = 10; // between the heading and the first row
 	constexpr char c_tidy[]     = "shellTidy";
 	constexpr char c_title[]    = "shellDialogTitle";
@@ -292,6 +301,7 @@ void ccShellDialogs::Install(ccShell* shell)
 	{
 		return;
 	}
+	RegisterAllRecipes();
 	qApp->installEventFilter(new Tidier(shell));
 }
 
@@ -471,6 +481,440 @@ void ccShellDialogs::EqualiseFields(QWidget* container)
 	EqualiseLayout(container->layout());
 }
 
+// ---- recipes ---------------------------------------------------------------
+
+namespace
+{
+	constexpr char c_recipe[]  = "shellRecipe";
+	constexpr char c_recipeWide[] = "shellRecipeWide";
+	constexpr int  c_rowHeight = 32;
+
+	QHash<QString, ccShellDialogs::Recipe>& Recipes()
+	{
+		static QHash<QString, ccShellDialogs::Recipe> s_recipes;
+		return s_recipes;
+	}
+
+	//! The controls a recipe must account for (the same kinds as shell-tests/probe.cpp records)
+	bool IsInput(const QWidget* widget)
+	{
+		if (widget->objectName().isEmpty() || widget->objectName().startsWith(QLatin1String("qt_")))
+		{
+			return false;
+		}
+		if (const QAbstractButton* button = qobject_cast<const QAbstractButton*>(widget))
+		{
+			return button->isCheckable();
+		}
+		return qobject_cast<const QAbstractSpinBox*>(widget) || qobject_cast<const QComboBox*>(widget) || qobject_cast<const QLineEdit*>(widget)
+		       || qobject_cast<const QAbstractSlider*>(widget) || qobject_cast<const QPlainTextEdit*>(widget) || qobject_cast<const QTextEdit*>(widget);
+	}
+
+	//! Every widget a layout manages, in order (nested layouts included, not the content of the widgets)
+	void ManagedWidgets(QLayout* layout, QList<QWidget*>& out)
+	{
+		for (int i = 0; layout && i < layout->count(); ++i)
+		{
+			QLayoutItem* item = layout->itemAt(i);
+			if (item->widget())
+			{
+				out.append(item->widget());
+			}
+			else if (item->layout())
+			{
+				ManagedWidgets(item->layout(), out);
+			}
+		}
+	}
+
+	bool IsInside(const QWidget* widget, const QWidget* ancestor)
+	{
+		for (const QWidget* up = widget->parentWidget(); up; up = up->parentWidget())
+		{
+			if (up == ancestor)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	//! A recipe resolved against a dialog: the widgets behind the names
+	struct PlacedRow
+	{
+		QWidget*        label = nullptr;
+		QList<QWidget*> controls;
+		bool            unit = false;
+	};
+	struct PlacedBlock
+	{
+		QWidget*         container = nullptr;
+		QList<PlacedRow> rows;
+	};
+
+	//! Finds the widgets of a recipe; empty (and 'problem' set) if it does not fit this dialog
+	QList<PlacedBlock> Resolve(QDialog* dialog, const ccShellDialogs::Recipe& recipe, QString& problem)
+	{
+		QList<PlacedBlock> blocks;
+		QSet<QWidget*>     listed;
+		QList<QWidget*>    units;
+		const QString      omit = qEnvironmentVariable("CC_SHELL_RECIPE_OMIT"); // (test: pretend this control is not listed)
+		const auto         find = [&](const QString& name) -> QWidget*
+		{
+			QWidget* widget = dialog->findChild<QWidget*>(name);
+			if (!widget)
+			{
+				problem = QObject::tr("there is no '%1'").arg(name);
+			}
+			return widget;
+		};
+		for (const ccShellDialogs::Block& block : recipe.blocks)
+		{
+			PlacedBlock placed;
+			placed.container = block.container.isEmpty() ? dialog : find(block.container);
+			if (!placed.container)
+			{
+				return {};
+			}
+			if (!placed.container->layout())
+			{
+				problem = QObject::tr("'%1' has no layout").arg(block.container);
+				return {};
+			}
+			for (const ccShellDialogs::Row& row : block.rows)
+			{
+				PlacedRow placedRow;
+				placedRow.unit = row.unit;
+				if (!row.label.isEmpty())
+				{
+					placedRow.label = find(row.label);
+					if (!placedRow.label)
+					{
+						return {};
+					}
+					listed.insert(placedRow.label);
+				}
+				for (const QString& name : row.controls)
+				{
+					QWidget* control = find(name);
+					if (!control)
+					{
+						return {};
+					}
+					placedRow.controls.append(control);
+					if (name != omit)
+					{
+						listed.insert(control);
+					}
+					if (row.unit)
+					{
+						units.append(control);
+					}
+				}
+				placed.rows.append(placedRow);
+			}
+			blocks.append(placed);
+		}
+
+		// every named input control of the dialog must be accounted for: listed, inside a container
+		// that is moved whole, or outside the re-laid containers (e.g. the button row, another tab)
+		const QList<QWidget*> all = dialog->findChildren<QWidget*>();
+		for (QWidget* widget : all)
+		{
+			if (!IsInput(widget) || listed.contains(widget))
+			{
+				continue;
+			}
+			bool covered = false;
+			for (const QWidget* unit : units)
+			{
+				covered = covered || IsInside(widget, unit);
+			}
+			if (covered && widget->objectName() != omit)
+			{
+				continue;
+			}
+			bool inBlock = false;
+			for (const PlacedBlock& block : blocks)
+			{
+				// (managed by the layout that is about to be replaced, directly or in a plain frame)
+				QList<QWidget*> managed;
+				ManagedWidgets(block.container->layout(), managed);
+				for (const QWidget* top : managed)
+				{
+					inBlock = inBlock || top == widget || (IsInside(widget, top) && !qobject_cast<const QDialogButtonBox*>(top));
+				}
+			}
+			if (inBlock)
+			{
+				problem = QObject::tr("control '%1' is not listed").arg(widget->objectName());
+				return {};
+			}
+		}
+		return blocks;
+	}
+
+	//! Whether a widget is a plain frame with nothing left in it but other such frames
+	bool IsHollow(const QWidget* widget)
+	{
+		const QString kind = QString::fromLatin1(widget->metaObject()->className());
+		if (kind != QLatin1String("QFrame") && kind != QLatin1String("QWidget"))
+		{
+			return false;
+		}
+		for (const QWidget* child : widget->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly))
+		{
+			if (!IsHollow(child))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	//! One line of a re-laid container: it takes no room while everything it holds is hidden
+	/** (a grid gives an empty nested layout its strut and margins all the same) **/
+	class RowBox : public QHBoxLayout
+	{
+	public:
+		QSize minimumSize() const override { return isEmpty() ? QSize(0, 0) : QHBoxLayout::minimumSize(); }
+		QSize sizeHint() const override { return isEmpty() ? QSize(0, 0) : QHBoxLayout::sizeHint(); }
+		QSize maximumSize() const override { return isEmpty() ? QSize(QLAYOUTSIZE_MAX, 0) : QHBoxLayout::maximumSize(); }
+	};
+
+	//! Replaces the layout of a container by the aligned grid of its rows
+	void LayOut(const PlacedBlock& block, bool wideDialog, QList<QWidget*>& lastFields, QWidget*& lastInTabOrder)
+	{
+		QWidget* container = block.container;
+		// what the old layout held, in order: anything the rows do not take is kept, below them
+		QList<QWidget*> before;
+		ManagedWidgets(container->layout(), before);
+		// (a section's rows start under its heading; a tab page or a frame keeps its own margins)
+		const QMargins margins = qobject_cast<QGroupBox*>(container) ? QMargins(0, 4, 0, 0) : container->layout()->contentsMargins();
+		delete container->layout(); // (deletes its nested layouts and spacers, never the widgets)
+
+		QGridLayout* grid = new QGridLayout(container);
+		grid->setContentsMargins(margins);
+		grid->setHorizontalSpacing(12);
+		grid->setVerticalSpacing(0);
+		grid->setColumnStretch(1, 1);
+
+		QSet<QWidget*> placed;
+		const auto     chain = [&](QWidget* widget)
+		{
+			if (widget->focusPolicy() & Qt::TabFocus)
+			{
+				if (lastInTabOrder)
+				{
+					QWidget::setTabOrder(lastInTabOrder, widget);
+				}
+				lastInTabOrder = widget;
+			}
+		};
+		// (a section that can be ticked comes before its rows)
+		if (qobject_cast<QGroupBox*>(container))
+		{
+			chain(container);
+		}
+		const auto adopt = [&](QWidget* widget, bool unit, bool keepPlace)
+		{
+			if (widget->parentWidget() != container)
+			{
+				// (it sat in a plain frame of the old layout; it keeps its visibility)
+				const bool hidden = widget->isHidden();
+				widget->setParent(container);
+				widget->setHidden(hidden);
+			}
+			if (unit && widget->layout() && !qobject_cast<QGroupBox*>(widget))
+			{
+				widget->layout()->setContentsMargins(0, 0, 0, 0);
+			}
+			if (keepPlace)
+			{
+				// a control the dialog shows later keeps its place: its neighbours must not jump
+				QSizePolicy policy = widget->sizePolicy();
+				policy.setRetainSizeWhenHidden(true);
+				widget->setSizePolicy(policy);
+			}
+			placed.insert(widget);
+			chain(widget);
+			for (QWidget* inner : widget->findChildren<QWidget*>())
+			{
+				placed.insert(inner);
+				if (unit)
+				{
+					chain(inner); // (the keyboard goes through a container in its own order)
+				}
+			}
+		};
+		// (a line is at least c_rowHeight high, and takes no room when all it holds is hidden)
+		const auto lineBox = [&]()
+		{
+			QHBoxLayout* box = new RowBox;
+			box->setContentsMargins(0, 0, 0, 0);
+			box->setSpacing(6);
+			box->addStrut(c_rowHeight);
+			return box;
+		};
+
+		int  line      = 0;
+		bool stretched = false; // (a row took the spare height)
+		for (const PlacedRow& row : block.rows)
+		{
+			if (!row.label && row.controls.isEmpty())
+			{
+				grid->setRowMinimumHeight(line++, 12); // (air between two groups of rows)
+				continue;
+			}
+			// (alone on its line, a container or a control that stretches, e.g. a slider, takes the whole width)
+			const bool wide = !row.label && row.controls.size() == 1 && (row.unit || (row.controls.first()->sizePolicy().horizontalPolicy() & QSizePolicy::ExpandFlag));
+			QHBoxLayout* left = nullptr;
+			if (row.label)
+			{
+				adopt(row.label, false, false);
+				left = lineBox();
+				left->setContentsMargins(0, 3, 0, 3); // (air between two labels of several lines)
+				left->addWidget(row.label, 0, Qt::AlignLeft | Qt::AlignVCenter);
+			}
+			QHBoxLayout* values = nullptr;
+			if (!row.controls.isEmpty())
+			{
+				values = lineBox();
+				for (QWidget* control : row.controls)
+				{
+					adopt(control, row.unit, row.label || row.controls.size() > 1);
+					values->addWidget(control, wide ? 1 : 0);
+				}
+				if (wide && (row.controls.first()->sizePolicy().verticalPolicy() & QSizePolicy::ExpandFlag))
+				{
+					grid->setRowStretch(line, 1); // (a table: the spare height is its own)
+					stretched = true;
+				}
+			}
+			if (left && values && wideDialog)
+			{
+				// values stand next to their labels; a single field that stretches (a file name) takes the width
+				grid->addLayout(left, line, 0);
+				if (row.controls.size() == 1 && (row.controls.first()->sizePolicy().horizontalPolicy() & QSizePolicy::ExpandFlag))
+				{
+					values->setStretch(0, 1);
+				}
+				else
+				{
+					values->addStretch(1);
+				}
+				grid->addLayout(values, line, 1);
+			}
+			else if (left && values)
+			{
+				grid->addLayout(left, line, 0);
+				values->insertStretch(0, 1); // (values stand on the right)
+				grid->addLayout(values, line, 1);
+				if (IsField(row.controls.last()))
+				{
+					lastFields.append(row.controls.last());
+				}
+			}
+			else if (left)
+			{
+				grid->addLayout(left, line, 0, 1, 2);
+			}
+			else if (values)
+			{
+				if (!wide)
+				{
+					values->addStretch(1);
+				}
+				grid->addLayout(values, line, 0, 1, 2);
+			}
+			++line;
+		}
+		// (spare height goes below the rows, not between them)
+		if (!stretched)
+		{
+			if (qobject_cast<QDialog*>(container))
+			{
+				grid->setRowMinimumHeight(line, 12); // (air above the button row)
+			}
+			grid->setRowStretch(line, 1);
+		}
+		++line;
+		// anything else the old layout held (a note, the button row, a frame the recipe did not need to name) stays, below
+		for (QWidget* widget : before)
+		{
+			if (placed.contains(widget))
+			{
+				continue;
+			}
+			if (IsHollow(widget))
+			{
+				// a plain frame that only grouped widgets which now stand in the rows (or that was empty): nothing to show
+				widget->hide();
+				continue;
+			}
+			if (widget->parentWidget() == container)
+			{
+				grid->addWidget(widget, line++, 0, 1, 2);
+				placed.insert(widget);
+			}
+		}
+	}
+} // namespace
+
+void ccShellDialogs::Register(const char* className, const Recipe& recipe)
+{
+	Recipes().insert(QString::fromLatin1(className), recipe);
+}
+
+bool ccShellDialogs::ApplyRecipe(QDialog* dialog)
+{
+	if (!dialog || dialog->property(c_recipe).toBool())
+	{
+		return false;
+	}
+	const QString className = QString::fromLatin1(dialog->metaObject()->className());
+	const auto    it        = Recipes().constFind(className);
+	if (it == Recipes().constEnd())
+	{
+		return false;
+	}
+	QString                  problem;
+	const QList<PlacedBlock> blocks = Resolve(dialog, it.value(), problem);
+	if (blocks.isEmpty())
+	{
+		const QString message = QStringLiteral("[Shell] %1: layout recipe skipped, %2").arg(className, problem);
+		ccLog::Warning(message);
+		if (qEnvironmentVariableIsSet("CC_SHELL_RECIPE_OMIT"))
+		{
+			fprintf(stderr, "%s\n", qPrintable(message)); // (the test reads it there)
+		}
+		return false;
+	}
+
+	QWidget* lastInTabOrder = nullptr;
+	QList<QWidget*> lastFields; // (the fields at the right end of the rows, over the whole dialog)
+	for (const PlacedBlock& block : blocks)
+	{
+		LayOut(block, it.value().wide, lastFields, lastInTabOrder);
+	}
+	SameWidth(lastFields);
+	if (QDialogButtonBox* buttons = dialog->findChild<QDialogButtonBox*>())
+	{
+		if (lastInTabOrder)
+		{
+			QWidget::setTabOrder(lastInTabOrder, buttons);
+		}
+		if (it.value().titleOnDefaultButton && buttons->button(QDialogButtonBox::Ok))
+		{
+			// the button says what it does ("Compute normals"); the only text that changes
+			buttons->button(QDialogButtonBox::Ok)->setText(dialog->windowTitle());
+		}
+	}
+	dialog->setProperty(c_recipe, true);
+	dialog->setProperty(c_recipeWide, it.value().wide);
+	return true;
+}
+
 bool ccShellDialogs::Tidy(QDialog* dialog)
 {
 	if (!dialog || !dialog->isWindow() || dialog->property(c_tidy).toBool() || IsSkipped(dialog))
@@ -491,6 +935,10 @@ bool ccShellDialogs::Tidy(QDialog* dialog)
 
 	dialog->setProperty(c_tidy, true);
 
+	// the most-used dialogs are first re-laid in one aligned column (their recipe)
+	ApplyRecipe(dialog);
+	layout = dialog->layout(); // (a recipe may have replaced it)
+
 	// heading: the window title again, in the dialog, and the selection under it
 	QLabel* title = new QLabel(dialog->windowTitle(), dialog);
 	title->setObjectName(QLatin1String(c_title));
@@ -504,7 +952,11 @@ bool ccShellDialogs::Tidy(QDialog* dialog)
 
 	// even margins and spacing
 	layout->setContentsMargins(c_sideMargin, c_edgeMargin, c_sideMargin, c_edgeMargin);
-	layout->setSpacing(c_rowSpacing);
+	// (a re-laid dialog is a stack of sections: more air above each heading)
+	if (!qobject_cast<QGridLayout*>(layout) || !dialog->property(c_recipe).toBool()) // (the grid of a recipe keeps its own spacing)
+	{
+		layout->setSpacing(dialog->property(c_recipe).toBool() ? c_sectionSpacing : c_rowSpacing);
+	}
 	RefreshHeader(dialog);
 	title->show();
 
@@ -553,7 +1005,10 @@ bool ccShellDialogs::Tidy(QDialog* dialog)
 		}
 		else
 		{
-			dialog->resize(QSize(sizeBefore.width(), sizeBefore.height() + grow).expandedTo(hintAfter));
+			// (a re-laid dialog takes the size its new layout asks for: the designer's size no longer applies)
+			// (but not a wide one around a table: its hint says nothing about the table)
+			dialog->resize(dialog->property(c_recipe).toBool() && !dialog->property(c_recipeWide).toBool() ? hintAfter.expandedTo(QSize(qMin(sizeBefore.width(), 420), 0))
+			                                                   : QSize(sizeBefore.width(), sizeBefore.height() + grow).expandedTo(hintAfter));
 		}
 	}
 	// wide enough for all its tabs (a few classic dialogs scroll their last tab out of sight)

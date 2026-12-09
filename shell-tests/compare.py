@@ -50,6 +50,13 @@ NOT_TIDIED = {
     'ccGraphicalTransformationTool': 'tool panel over the 3D view (ccOverlayDialog)',
     'ccPointPropertiesDlg': 'tool panel over the 3D view (ccOverlayDialog)',
 }
+# dialogs the new shell re-lays in one aligned column (recipes in qCC/ccShellRecipes.cpp)
+RECIPES = {
+    'ccNormalComputationDlg',
+    'ccSubsamplingDlg', 'ccSORFilterDlg', 'ccNoiseFilterDlg', 'ccScaleDlg', 'ccComputeOctreeDlg',
+    'ccComparisonDlg', 'ccRegistrationDlg', 'ccApplyTransformationDlg',
+    'AsciiOpenDlg',
+}
 # steps whose numbers come from random sampling (they differ from run to run in the same build)
 RANDOM_STEPS = ('run actionRegister',)
 
@@ -137,12 +144,16 @@ def compare(ref_name, new_name):
                 problems['tidy'].append(f'"{a["step"]}" {x["class"]}: {"not tidied" if want else "tidied, but should be left alone"}')
             elif want and y.get('titles') != 1:
                 problems['tidy'].append(f'"{a["step"]}" {x["class"]}: {y.get("titles")} headings instead of 1')
+            if shell and x['class'] in RECIPES and not y.get('recipe'):
+                problems['tidy'].append(f'"{a["step"]}" {x["class"]}: its layout recipe was not applied')
             if want and y.get('boxes'):
                 problems['tidy'].append(f'"{a["step"]}" {x["class"]}: {y["boxes"]} section(s) still drawn as a box')
             if want and y.get('tabsCut'):
                 problems['tidy'].append(f'"{a["step"]}" {x["class"]}: not all tabs fit')
             if y.get('clipped') and not x.get('clipped'):
                 problems['tidy'].append(f'"{a["step"]}" {x["class"]}: {y["clipped"]} sticks out of the dialog')
+            if x.get('tab', -1) != y.get('tab', -1):
+                problems['controls'].append(f'"{a["step"]}" {x["class"]}: opens on tab {y.get("tab")} instead of {x.get("tab")}')
             cx = {c['name']: c for c in x['controls']}
             cy = {c['name']: c for c in y['controls']}
             for name in sorted(set(cx) | set(cy)):

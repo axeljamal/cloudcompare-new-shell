@@ -17,8 +17,6 @@
 
 #include "ccNormalComputationDlg.h"
 
-#include "ccShell.h"
-
 // qCC_db
 #include <ccOctree.h>
 #include <ccPointCloud.h>
@@ -68,12 +66,6 @@ ccNormalComputationDlg::ccNormalComputationDlg(bool withScanGrid, bool withSenso
 		// disable 'sensor' options
 		sensorOrientCheckBox->setChecked(false);
 		sensorOrientCheckBox->setEnabled(false);
-	}
-
-	if (ccShell::Enabled())
-	{
-		// the designer size is taller than the themed widgets need: it left a gap above the buttons
-		adjustSize();
 	}
 }
 
