@@ -68,6 +68,7 @@
 #include <QTreeView>
 #include <QComboBox>
 #include <QDialog>
+#include <QKeyEvent>
 #include <QScrollBar>
 #include <QToolBar>
 #include <QWidgetAction>
@@ -96,6 +97,11 @@ namespace
 	    {"line", "#E3E0D5", "#3D3C38"},
 	    {"sel", "#F3E3DB", "#4A3229"},
 	    {"accent", "#B5532F", "#B5532F"},
+	    // accessibility (WCAG 2.2): the outline of a control and the focus ring need 3:1 against
+	    // what is around them (1.4.11, 2.4.13), link text needs 4.5:1 (1.4.3)
+	    {"edge", "#86847C", "#7F7D75"},
+	    {"focus", "#B5532F", "#E58C66"},
+	    {"link", "#B5532F", "#EE9A78"},
 	};
 
 	class ShellIconProvider : public QQuickImageProvider
@@ -750,6 +756,17 @@ void ccShell::AfterShow()
 		QTimer::singleShot(delay > 0 ? delay : 3500, shell, [shell, shot]()
 		                   {
 			                   // (a dialog in front is what we want to look at)
+			                   // (test: CC_SHELL_SHOT_FOCUS=<n> presses Tab n times in the front dialog, to show the focus ring)
+			                   for (int i = 0; i < qEnvironmentVariableIntValue("CC_SHELL_SHOT_FOCUS"); ++i)
+			                   {
+				                   if (QWidget* dialog = QApplication::activeModalWidget())
+				                   {
+					                   dialog->activateWindow();
+					                   QWidget*  target = QApplication::focusWidget() ? QApplication::focusWidget() : dialog;
+					                   QKeyEvent press(QEvent::KeyPress, Qt::Key_Tab, Qt::NoModifier);
+					                   QApplication::sendEvent(target, &press);
+				                   }
+			                   }
 			                   if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_TIP"))
 			                   {
 				                   // (test: ask for the tooltip of the first cut-off name in Properties and print it)
@@ -883,7 +900,7 @@ void ccShell::applyTheme()
 		palette.setColor(QPalette::BrightText, Qt::white);
 		palette.setColor(QPalette::Highlight, colour("accent"));
 		palette.setColor(QPalette::HighlightedText, Qt::white);
-		palette.setColor(QPalette::Link, colour("accent"));
+		palette.setColor(QPalette::Link, colour("link"));
 		palette.setColor(QPalette::PlaceholderText, colour("muted"));
 		palette.setColor(QPalette::ToolTipBase, colour("text"));
 		palette.setColor(QPalette::ToolTipText, colour("panel"));

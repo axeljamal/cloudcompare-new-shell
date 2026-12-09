@@ -2,6 +2,8 @@
     <qresource prefix="/">
         <file>shell/theme.qss</file>
         <file>shell/check.svg</file>
+        <file>shell/up.svg</file>
+        <file>shell/down.svg</file>
         <file>shell/Toolbar.qml</file>
         <file>shell/ViewBar.qml</file>
         <file>shell/Palette.qml</file>

@@ -21,20 +21,22 @@ QFrame#shellCard QTreeView, QFrame#shellCard QListWidget, QFrame#shellCard QTabl
 }
 
 QPushButton {
-	background: @panel; color: @text; border: 1px solid @line; border-radius: 7px;
+	background: @panel; color: @text; border: 1px solid @edge; border-radius: 7px;
 	padding: 5px 14px; min-height: 18px;
 }
 QPushButton:hover { background: @field; }
 QPushButton:pressed { background: @sel; }
 QPushButton:default { background: @accent; color: #FFFFFF; border-color: @accent; }
 QPushButton:disabled { color: @muted; background: @field; }
-QPushButton:focus { border-color: @accent; }
+/* focus ring: 2 px, 3:1 against the surroundings (the padding gives back the extra pixel) */
+QPushButton:focus { border: 2px solid @focus; padding: 4px 13px; }
+QPushButton:default:focus { border: 2px solid @text; padding: 4px 13px; }
 
 QLineEdit, QPlainTextEdit, QTextEdit {
-	background: @field; color: @text; border: 1px solid @line; border-radius: 7px;
+	background: @field; color: @text; border: 1px solid @edge; border-radius: 7px;
 	padding: 3px 8px; selection-background-color: @accent; selection-color: #FFFFFF;
 }
-QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus { border-color: @accent; }
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus { border: 2px solid @focus; padding: 2px 7px; }
 /* a field that only shows a value (file path...) must not look like something to type in */
 QLineEdit[readOnly="true"] { background: transparent; border-color: transparent; color: @muted; padding-left: 2px; }
 
@@ -59,7 +61,12 @@ QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color:
 
 QTabWidget::pane { border: 1px solid @line; border-radius: 10px; }
 QTabBar::tab { padding: 6px 14px; margin: 2px; border: none; border-radius: 7px; color: @muted; }
-QTabBar::tab:selected { background: @sel; color: @text; }
+/* the selected tab differs by more than its tint (1.4.1) */
+QTabBar::tab:selected { background: @sel; color: @text; font-weight: 600; }
+QTabBar::tab:focus { border: 2px solid @focus; padding: 4px 12px; }
+/* tick boxes and radio buttons: the ring goes around the whole control, label included */
+QCheckBox, QRadioButton { border: 2px solid transparent; border-radius: 6px; padding: 0px 2px; }
+QCheckBox:focus, QRadioButton:focus { border-color: @focus; }
 QTabBar::tab:hover:!selected { background: @field; }
 
 QHeaderView::section {
@@ -67,12 +74,12 @@ QHeaderView::section {
 }
 
 QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
-QScrollBar::handle:vertical { background: @line; border-radius: 3px; min-height: 28px; }
-QScrollBar::handle:vertical:hover { background: @muted; }
+QScrollBar::handle:vertical { background: @edge; border-radius: 3px; min-height: 28px; }
+QScrollBar::handle:vertical:hover { background: @text; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
 QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
-QScrollBar::handle:horizontal { background: @line; border-radius: 3px; min-width: 28px; }
+QScrollBar::handle:horizontal { background: @edge; border-radius: 3px; min-width: 28px; }
 QScrollBar::handle:horizontal:hover { background: @muted; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
 QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }
@@ -101,3 +108,45 @@ QToolBar QToolButton:checked { background: @sel; }
 /* Properties: number boxes are always open as editors, and Qt keeps their text "selected":
    only show the selection while the box really has the focus */
 QTreeView QAbstractSpinBox:!focus, QTreeView QLineEdit:!focus { selection-background-color: transparent; selection-color: @text; }
+
+/* Number boxes and drop-downs: an outline with 3:1 against the panel in both themes (1.4.11)
+   and the same 2 px focus ring as the other controls (2.4.13) */
+QAbstractSpinBox {
+	background: @field; color: @text; border: 1px solid @edge; border-radius: 6px;
+	padding: 1px 15px 1px 3px; selection-background-color: @accent; selection-color: #FFFFFF;
+}
+QAbstractSpinBox:focus { border: 2px solid @focus; padding: 0px 14px 0px 2px; }
+QAbstractSpinBox:disabled { color: @muted; border-color: @line; }
+QAbstractSpinBox::up-button { subcontrol-origin: border; subcontrol-position: top right; width: 15px; border: none; background: transparent; }
+QAbstractSpinBox::down-button { subcontrol-origin: border; subcontrol-position: bottom right; width: 15px; border: none; background: transparent; }
+QAbstractSpinBox::up-arrow { image: url(:/shell/up.svg); width: 8px; height: 5px; }
+QAbstractSpinBox::down-arrow { image: url(:/shell/down.svg); width: 8px; height: 5px; }
+QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover { background: @sel; }
+QAbstractSpinBox[buttonSymbols="2"] { padding-right: 3px; }
+
+QComboBox {
+	background: @panel; color: @text; border: 1px solid @edge; border-radius: 6px;
+	padding: 2px 22px 2px 7px;
+}
+QComboBox:focus { border: 2px solid @focus; padding: 1px 21px 1px 6px; }
+QComboBox:disabled { color: @muted; border-color: @line; }
+QComboBox::drop-down { subcontrol-origin: border; subcontrol-position: center right; width: 22px; border: none; }
+QComboBox::down-arrow { image: url(:/shell/down.svg); width: 9px; height: 6px; }
+QComboBox QAbstractItemView { background: @panel; color: @text; border: 1px solid @edge; selection-background-color: @sel; selection-color: @text; }
+
+/* tick boxes inside lists (Properties, scene list, plugin list): same outline as the others */
+QTreeView::indicator, QListView::indicator, QTableView::indicator {
+	width: 13px; height: 13px; border: 1px solid @muted; border-radius: 4px; background: @field;
+}
+QTreeView::indicator:checked, QListView::indicator:checked, QTableView::indicator:checked {
+	background: @accent; border-color: @accent; image: url(:/shell/check.svg);
+}
+QTreeView::indicator:indeterminate { background: @muted; border-color: @muted; }
+QTreeView::indicator:disabled, QListView::indicator:disabled, QTableView::indicator:disabled { border-color: @line; }
+
+/* Properties: its number boxes have fixed widths sized for long values, so the arrows take less room */
+QTreeView QAbstractSpinBox { padding: 1px 11px 1px 1px; }
+QTreeView QDoubleSpinBox { min-width: 96px; }
+QTreeView QAbstractSpinBox:focus { padding: 0px 10px 0px 0px; }
+QTreeView QAbstractSpinBox::up-button, QTreeView QAbstractSpinBox::down-button { width: 11px; }
+QTreeView QAbstractSpinBox::up-arrow, QTreeView QAbstractSpinBox::down-arrow { width: 7px; height: 4px; }
