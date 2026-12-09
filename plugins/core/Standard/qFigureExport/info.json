@@ -1,0 +1,15 @@
+{
+	"type" : "Standard",
+	"name" : "Figure export",
+	"description" : "Saves the current 3D view as a figure for a report: the view with its scale bar and colour legend, a title above and a caption below, as PNG, JPEG or PDF.",
+	"authors" : [
+		{
+			"name" : "Marea Dvīpa"
+		}
+	],
+	"maintainers" : [
+		{
+			"name" : "Marea Dvīpa"
+		}
+	]
+}

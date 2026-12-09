@@ -735,6 +735,21 @@ void ccShell::AfterShow()
 					                   if (QAction* classic = shell->m_window->findChild<QAction*>(actionName))
 					                   {
 						                   classic->trigger();
+						                   return;
+					                   }
+					                   // (plugin commands have no object name: look for the text of a menu entry)
+					                   const QList<QMenu*> menus = shell->m_window->findChildren<QMenu*>();
+					                   for (QMenu* menu : menus)
+					                   {
+						                   const QList<QAction*> actions = menu->actions();
+						                   for (QAction* action : actions)
+						                   {
+							                   if (action->text() == actionName && !action->menu())
+							                   {
+								                   action->trigger();
+								                   return;
+							                   }
+						                   }
 					                   } });
 				// (CC_SHELL_SHOT_ACCEPT: accept the first dialog, e.g. "choose role", to reach the one behind it)
 				if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_ACCEPT"))

@@ -22,7 +22,14 @@ runs = {n: json.load(open(os.path.join(out, n + '.json'))) for n in ('original',
 ALLOWED_EXTRA = {
     'actionShellClassicInterface': 'new: switch back to the classic interface',
     'actionShellSearch': 'new: the command search',
+    # plugins this fork builds and the original build does not
+    'Plugins > AutoSeg': 'new plugin: qMasonry, automatic stone segmentation',
+    'Plugins > ManualSeg': 'new plugin: qMasonry, manual stone segmentation',
+    'Plugins > Json RPC (Standard Plugin)': 'new plugin: remote control over a local socket',
+    'Plugins > Export figure...': 'new plugin: qFigureExport',
 }
+# console lines that only say one of those plugins was found
+ADDED_PLUGIN_FILES = ('libQAUTO_SEG_PLUGIN', 'libQMANUAL_SEG_PLUGIN', 'libQJSON_RPC_PLUGIN', 'libQFIGURE_EXPORT_PLUGIN')
 # (command, field) -> reason
 ALLOWED_CHANGE = {
     ('actionConsole', 'checked'): 'the console starts folded into one line in the new shell',
@@ -108,6 +115,8 @@ def compare(ref_name, new_name):
         for s in run['steps']:
             for l in s['console']:
                 l = norm(l)
+                if 'Plugin found' in l and any(name in l for name in ADDED_PLUGIN_FILES):
+                    continue
                 lines.append(re.sub(r'-?\d+(\.\d+)?', '#', l) if s['step'] in RANDOM_STEPS or 'RMS' in l or l.count('.') > 8 else l)
         return lines
     x, y = stream(ref), stream(new)

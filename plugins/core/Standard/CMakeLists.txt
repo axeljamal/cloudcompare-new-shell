@@ -6,6 +6,7 @@ add_subdirectory( qCompass )
 add_subdirectory( qCork )
 add_subdirectory( qCSF )
 add_subdirectory( qFacets )
+add_subdirectory( qFigureExport )
 add_subdirectory( qHoughNormals )
 add_subdirectory( qHPR )
 add_subdirectory( qM3C2 )
@@ -23,7 +24,7 @@ set( submod_plugins
 		${CMAKE_CURRENT_SOURCE_DIR}/qColorimetricSegmenter
 		${CMAKE_CURRENT_SOURCE_DIR}/qG3Point
 		${CMAKE_CURRENT_SOURCE_DIR}/qJSonRPCPlugin
-#   ${CMAKE_CURRENT_SOURCE_DIR}/qMasonry
+		${CMAKE_CURRENT_SOURCE_DIR}/qMasonry
 		${CMAKE_CURRENT_SOURCE_DIR}/qMPlane
 		${CMAKE_CURRENT_SOURCE_DIR}/qTreeIso
 		${CMAKE_CURRENT_SOURCE_DIR}/qVoxFall

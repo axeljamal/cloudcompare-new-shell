@@ -1,0 +1,505 @@
+diff --git a/qAutoSeg/CMakeLists.txt b/qAutoSeg/CMakeLists.txt
+index fac947c..2b36fb0 100644
+--- a/qAutoSeg/CMakeLists.txt
++++ b/qAutoSeg/CMakeLists.txt
+@@ -26,7 +26,7 @@ if ( PLUGIN_STANDARD_MASONRY_QAUTO_SEG )
+ 	# Find Packages
+ 	# Find PCL
+ 	#set( PCL_DIR "C:/Program Files/PCL 1.9.1") #DGM: can't do that as it will obviously conflict with most of the users settings ;)
+-	find_package( PCL 1.9.1 REQUIRED )
++	find_package( PCL 1.9.1 REQUIRED COMPONENTS common kdtree )
+ 
+ 	# Find OpenCV
+ 	#set( OpenCV_DIR "C:/opencv/build" ) #DGM: can't do that as it will obviously conflict with most of the users settings ;)
+diff --git a/qAutoSeg/qAutoSeg.cpp b/qAutoSeg/qAutoSeg.cpp
+index 37c0038..8a3286b 100644
+--- a/qAutoSeg/qAutoSeg.cpp
++++ b/qAutoSeg/qAutoSeg.cpp
+@@ -120,7 +120,7 @@ static double optRotY(const ccPointCloud& cloud)
+ 
+ 	std::vector<int> v(cloud.size());
+ 	std::iota(v.begin(), v.end(), 0);
+-	std::random_shuffle(v.begin(), v.end());
++	std::shuffle(v.begin(), v.end(), std::mt19937(std::random_device()()));
+ 	v.erase(v.begin(), v.begin() + cloud.size());
+ 
+ 	for (unsigned i = 0; i < cloud.size(); i++)
+@@ -184,7 +184,7 @@ static ccPointCloud* rotY(const ccPointCloud& cloud, double th0)
+ 
+ 	std::vector<int> v(cloud.size());
+ 	std::iota(v.begin(), v.end(), 0);
+-	std::random_shuffle(v.begin(), v.end());
++	std::shuffle(v.begin(), v.end(), std::mt19937(std::random_device()()));
+ 	v.erase(v.begin(), v.begin() + cloud.size());
+ 
+ 	for (size_t i = 0; i < cloud.size(); i++)
+@@ -1327,7 +1327,7 @@ static ccPointCloud* getMortarMaps(ccPointCloud& f_cloudStones, ccPointCloud& f_
+ 	}
+ 	if (sfIdxD >= 0)
+ 	{
+-		CCCoreLib::ScalarField* depthSF = f_skelMortar->getScalarField(sfIdxD);
++		CCCoreLib::ScalarField* depthSF = f_skelMortar->getScalarField(sfIdxD).get();
+ 
+ 		for (unsigned i = 0; i < static_cast<unsigned>(distStD2.size()); i++)
+ 		{
+@@ -1352,7 +1352,7 @@ static ccPointCloud* getMortarMaps(ccPointCloud& f_cloudStones, ccPointCloud& f_
+ 	}
+ 	if (sfIdxW >= 0)
+ 	{
+-		CCCoreLib::ScalarField* widthSF = f_skelMortar->getScalarField(sfIdxW);
++		CCCoreLib::ScalarField* widthSF = f_skelMortar->getScalarField(sfIdxW).get();
+ 
+ 		for (unsigned i = 0; i < static_cast<unsigned>(distStW.size()); i++)
+ 		{
+@@ -1481,22 +1481,22 @@ void ccAutoSeg::doAction()
+ 		filename += ".txt";
+ 		auto_seg_log.open(filename);
+ 
+-		auto_seg_log << dateStamp() << " Importing point cloud" << endl;
++		auto_seg_log << dateStamp() << " Importing point cloud" << std::endl;
+ 
+ 		std::string parentName = (cloud0->getParent() != nullptr ? cloud0->getParent()->getName().toStdString() : "");
+ 
+ 		std::string stamp = dateStamp();
+-		auto_seg_log << stamp << " File \"" << parentName << "\" loaded" << endl;
+-		auto_seg_log << stamp << " Cloud \"" << cloud0->getName().toStdString() << "\" imported" << endl;
++		auto_seg_log << stamp << " File \"" << parentName << "\" loaded" << std::endl;
++		auto_seg_log << stamp << " Cloud \"" << cloud0->getName().toStdString() << "\" imported" << std::endl;
+ 
+ 		//Add input parameters and tasks to be done to the log
+ 		stamp = dateStamp();
+-		auto_seg_log << stamp << " Estimated mortar joints width: " << joints << "cm" << endl;
+-		auto_seg_log << stamp << " Segmentation window. X: " << segH << "m and Y: " << segV << "m" << endl;
+-		auto_seg_log << stamp << " Alignment: " << checkAlignment << endl;
+-		auto_seg_log << stamp << " Segmentation: " << checkSegment << endl;
+-		auto_seg_log << stamp << " Mortar maps: " << checkMortar << endl;
+-		auto_seg_log << " Starting process..." << endl;
++		auto_seg_log << stamp << " Estimated mortar joints width: " << joints << "cm" << std::endl;
++		auto_seg_log << stamp << " Segmentation window. X: " << segH << "m and Y: " << segV << "m" << std::endl;
++		auto_seg_log << stamp << " Alignment: " << checkAlignment << std::endl;
++		auto_seg_log << stamp << " Segmentation: " << checkSegment << std::endl;
++		auto_seg_log << stamp << " Mortar maps: " << checkMortar << std::endl;
++		auto_seg_log << " Starting process..." << std::endl;
+ 	}
+ 
+ 	try
+@@ -1527,7 +1527,7 @@ void ccAutoSeg::doAction()
+ 		//Subsample cloud0 to obtain optimal rotY if size is over a threshold
+ 		std::vector<int> v2(cloud0->size());
+ 		std::iota(v2.begin(), v2.end(), 0);
+-		std::random_shuffle(v2.begin(), v2.end());
++		std::shuffle(v2.begin(), v2.end(), std::mt19937(std::random_device()()));
+ 
+ 		size_t nbSub = std::min(v2.size(), static_cast<size_t>(1000000));
+ 
+@@ -1575,7 +1575,7 @@ void ccAutoSeg::doAction()
+ 			return;
+ 		}
+ 
+-		auto_seg_log << dateStamp() << "Cloud aligned to XZ." << endl;
++		auto_seg_log << dateStamp() << "Cloud aligned to XZ." << std::endl;
+ 
+ 		//Bounding box
+ 		CCVector3 minBox(0, 0, 0);
+@@ -1621,7 +1621,7 @@ void ccAutoSeg::doAction()
+ 		//spliting points by index
+ 		std::vector<std::vector<int>> idxClouds(boundaries.size());
+ 
+-		auto_seg_log << dateStamp() << " Splitting cloud in patches (" << nwinX * nwinY << ")" << endl;
++		auto_seg_log << dateStamp() << " Splitting cloud in patches (" << nwinX * nwinY << ")" << std::endl;
+ 
+ 		for (unsigned i = 0; i < cloud0->size(); i++)
+ 		{
+@@ -1648,10 +1648,10 @@ void ccAutoSeg::doAction()
+ 			idxClouds.swap(idxCloudsC);
+ 		}
+ 
+-		auto_seg_log << dateStamp() << " Splitting done" << endl;
++		auto_seg_log << dateStamp() << " Splitting done" << std::endl;
+ 
+ 		// adding points to the corresponding window
+-		auto_seg_log << dateStamp() << " Creating subclouds" << endl;
++		auto_seg_log << dateStamp() << " Creating subclouds" << std::endl;
+ 		std::vector<ccPointCloud*> sub_clouds;
+ 		for (size_t i = 0; i < idxClouds.size(); i++)
+ 		{
+@@ -1689,7 +1689,7 @@ void ccAutoSeg::doAction()
+ 		{
+ 			ccPointCloud* subCloud = sub_clouds[z];
+ 
+-			auto_seg_log << dateStamp() << " Cloud #" << z+1 << ": " << subCloud->size() << " pts" << endl;
++			auto_seg_log << dateStamp() << " Cloud #" << z+1 << ": " << subCloud->size() << " pts" << std::endl;
+ 
+ 			if (subCloud->size() == 0)
+ 			{
+@@ -1781,7 +1781,7 @@ void ccAutoSeg::doAction()
+ 			subCloud->scale(0.01, 0.001, 0.01); //Scale back
+ 			subCloud->translate(minBox_0); //Translate back
+ 
+-			auto_seg_log << dateStamp() << " Depth map created" << endl;
++			auto_seg_log << dateStamp() << " Depth map created" << std::endl;
+ 
+ 			//CWT
+ 			double scaleCWT = joints * 0.254;//1.27 for 5cm
+@@ -1796,7 +1796,7 @@ void ccAutoSeg::doAction()
+ 			bincfs = bincfs(myROI);
+ 			image.release();
+ 
+-			auto_seg_log << dateStamp() << " CWT calculated" << endl;
++			auto_seg_log << dateStamp() << " CWT calculated" << std::endl;
+ 
+ 			//Clean areas from holes
+ 			for (size_t i = 0; i < nullRows.size(); i++)
+@@ -1828,7 +1828,7 @@ void ccAutoSeg::doAction()
+ 			dilationCC(dilation_elem, dilation_size, erodedM, dilatedM);
+ 			erodedM.release();
+ 
+-			auto_seg_log << dateStamp() << " CWT post-processing done" << endl;
++			auto_seg_log << dateStamp() << " CWT post-processing done" << std::endl;
+ 
+ 			//EXTRACT INFO FROM BINARY SEGMENTATION
+ 			cv::Mat labels, stats;
+@@ -1879,7 +1879,7 @@ void ccAutoSeg::doAction()
+ 				std::vector<std::vector<cv::Point>> pixsLabel2 = extractInfo(firstSegmentation, labels2, stats2, &contours2); //Extract info after big stone division
+ 			}
+ 
+-			auto_seg_log << dateStamp() << " Big stones divided" << endl;
++			auto_seg_log << dateStamp() << " Big stones divided" << std::endl;
+ 
+ 			//cv::Mat skel = skeleton(firstSegmentation, 1);
+ 			//skel.release();
+@@ -1933,7 +1933,7 @@ void ccAutoSeg::doAction()
+ 			hull.clear();
+ 			drawingAll.release();
+ 
+-			auto_seg_log << dateStamp() << " Convex hulls defined" << endl;
++			auto_seg_log << dateStamp() << " Convex hulls defined" << std::endl;
+ 
+ 			// EXTRACT 3D POINTS PER SEGMENT
+ 			for (size_t i = 0; i < pixsHullSt.size(); i++)
+@@ -1971,7 +1971,7 @@ void ccAutoSeg::doAction()
+ 						}
+ 						else
+ 						{
+-							auto_seg_log << "====> Error :" << z << "	" << e << endl;
++							auto_seg_log << "====> Error :" << z << "	" << e << std::endl;
+ 						}
+ 					}
+ 
+@@ -1985,12 +1985,12 @@ void ccAutoSeg::doAction()
+ 				pixels1d.clear();
+ 			}
+ 
+-			auto_seg_log << dateStamp() << " 3D points per segment extracted" << endl;
++			auto_seg_log << dateStamp() << " 3D points per segment extracted" << std::endl;
+ 
+ 			/*** HERE ENDS THE ACTION ***/
+ 
+ 			//Deleting releasing memory ?
+-			auto_seg_log << dateStamp() << " Point cloud processed. Releasing memory ... " << endl;
++			auto_seg_log << dateStamp() << " Point cloud processed. Releasing memory ... " << std::endl;
+ 
+ 			corrMat.release();
+ 			pixsHullSt.clear();
+@@ -2000,7 +2000,7 @@ void ccAutoSeg::doAction()
+ 			sub_clouds[z] = subCloud = nullptr;
+ 		}
+ 
+-		auto_seg_log << dateStamp() << " Stitching stones" << endl;
++		auto_seg_log << dateStamp() << " Stitching stones" << std::endl;
+ 
+ 		//concatenating all stone's cloudidx and stoneidx pairs into one vector instead of a vector of vectors with separate stone in each vector
+ 		std::vector<std::pair<int, int>> allStones;
+@@ -2013,7 +2013,7 @@ void ccAutoSeg::doAction()
+ 		{
+ 			allStones.insert(allStones.end(), stones[i].begin(), stones[i].end());
+ 		}
+-		auto_seg_log << dateStamp() << " Total number of unstitched stones: " << stones.size() << endl;
++		auto_seg_log << dateStamp() << " Total number of unstitched stones: " << stones.size() << std::endl;
+ 
+ 		//Start of stiching
+ 
+@@ -2022,7 +2022,7 @@ void ccAutoSeg::doAction()
+ 
+ 		// sorting a vector of pairs 
+ 		std::sort(allStones.begin(), allStones.end(), [](auto &left, auto &right) {return left.first < right.first; });
+-		auto_seg_log << dateStamp() << " Start looking for whole stones " << endl;
++		auto_seg_log << dateStamp() << " Start looking for whole stones " << std::endl;
+ 
+ 		size_t i = 0;
+ 		while (i < allStones.size())
+@@ -2048,15 +2048,15 @@ void ccAutoSeg::doAction()
+ 		}
+ 
+ 		//End of stitching
+-		auto_seg_log << dateStamp() << " Indices corrected " << endl;
++		auto_seg_log << dateStamp() << " Indices corrected " << std::endl;
+ 
+ 		//eliminating repeated pairs ( originaly common points in stones)
+ 		allStones.erase(unique(allStones.begin(), allStones.end()), allStones.end());
+-		auto_seg_log << dateStamp() << " Repeated pairs removed " << endl;
++		auto_seg_log << dateStamp() << " Repeated pairs removed " << std::endl;
+ 
+ 		std::vector<int> allStones_Idx; // storing only cloud index of points that's within stones
+ 
+-		auto_seg_log << dateStamp() << " Getting all stones idx " << endl;
++		auto_seg_log << dateStamp() << " Getting all stones idx " << std::endl;
+ 		allStones_Idx.reserve(allStones.size());
+ 		for (const auto& e : allStones)
+ 		{
+@@ -2068,7 +2068,7 @@ void ccAutoSeg::doAction()
+ 		std::vector<int> allMortar;
+ 		std::set_difference(global_idx.begin(), global_idx.end(), allStones_Idx.begin(), allStones_Idx.end(), std::inserter(allMortar, allMortar.end()));
+ 
+-		auto_seg_log << dateStamp() << " Mortar idx identified " << endl;
++		auto_seg_log << dateStamp() << " Mortar idx identified " << std::endl;
+ 
+ 		// correcting stone indices (make them 1,2,3 .... in order)
+ 
+@@ -2123,7 +2123,7 @@ void ccAutoSeg::doAction()
+ 		std::shuffle(stIdShuffle.begin(), stIdShuffle.end(), rng);
+ 
+ 		// generating final clouds
+-		auto_seg_log << dateStamp() << " Writing final clouds" << endl;
++		auto_seg_log << dateStamp() << " Writing final clouds" << std::endl;
+ 
+ 		//stones
+ 		ccPointCloud* f_cloudStones = nullptr;
+@@ -2138,7 +2138,7 @@ void ccAutoSeg::doAction()
+ 					f_cloudStones->addColor(cloud0->getPointColor(e));
+ 				}
+ 
+-				auto_seg_log << dateStamp() << " Stone cloud OK. " << allStones_Idx.size() << " pts. " << vecStones.size() << " stones." << endl;
++				auto_seg_log << dateStamp() << " Stone cloud OK. " << allStones_Idx.size() << " pts. " << vecStones.size() << " stones." << std::endl;
+ 
+ 				// adding scalar field of stoneId to stone point cloud
+ 				int sfIdx = f_cloudStones->getScalarFieldIndexByName("Stone Index");
+@@ -2148,7 +2148,7 @@ void ccAutoSeg::doAction()
+ 				}
+ 				if (sfIdx >= 0)
+ 				{
+-					CCCoreLib::ScalarField* stIdSF = f_cloudStones->getScalarField(sfIdx);
++					CCCoreLib::ScalarField* stIdSF = f_cloudStones->getScalarField(sfIdx).get();
+ 					for (unsigned int i = 0; i < stoneId.size(); i++)
+ 					{
+ 						int index = static_cast<int>(stIdShuffle[stoneId[i]]);
+@@ -2156,7 +2156,7 @@ void ccAutoSeg::doAction()
+ 					}
+ 					stIdSF->computeMinAndMax();
+ 					f_cloudStones->setCurrentDisplayedScalarField(sfIdx);
+-					auto_seg_log << dateStamp() << " Stone cloud SF OK " << endl;
++					auto_seg_log << dateStamp() << " Stone cloud SF OK " << std::endl;
+ 				}
+ 				else
+ 				{
+@@ -2185,7 +2185,7 @@ void ccAutoSeg::doAction()
+ 					f_cloudMortar->addPoint(*cloud0->getPoint(e));
+ 					f_cloudMortar->addColor(cloud0->getPointColor(e));
+ 				}
+-				auto_seg_log << dateStamp() << " Mortar OK. " << allMortar.size() << " pts" << endl;
++				auto_seg_log << dateStamp() << " Mortar OK. " << allMortar.size() << " pts" << std::endl;
+ 			}
+ 			else
+ 			{
+@@ -2202,11 +2202,11 @@ void ccAutoSeg::doAction()
+ 		{
+ 			if (allMortar.size() > 0)
+ 			{
+-				auto_seg_log << dateStamp() << " Starting mortar maps generation... " << endl;
++				auto_seg_log << dateStamp() << " Starting mortar maps generation... " << std::endl;
+ 				mortarMaps = getMortarMaps(*f_cloudStones, *f_cloudMortar);
+ 				if (mortarMaps)
+ 				{
+-					auto_seg_log << dateStamp() << " Mortar maps OK " << endl;
++					auto_seg_log << dateStamp() << " Mortar maps OK " << std::endl;
+ 					mortarMaps->showSF(true);
+ 				}
+ 			}
+@@ -2247,7 +2247,7 @@ void ccAutoSeg::doAction()
+ 		if (vecStones.size() != 0)
+ 		{
+ 			//Generating contour polylines
+-			auto_seg_log << dateStamp() << " Start of contour generation" << endl;
++			auto_seg_log << dateStamp() << " Start of contour generation" << std::endl;
+ 
+ 			std::vector<double> stonesSize;
+ 			ccHObject* contoursContainer = nullptr;
+@@ -2286,7 +2286,7 @@ void ccAutoSeg::doAction()
+ 				double meanSizeStones = accumulate(stonesSize.begin(), stonesSize.end(), 0.0) / stonesSize.size();
+ 				double standDev = stddev(stonesSize);
+ 
+-				auto_seg_log << dateStamp() << " Average size of stones (BB) " << meanSizeStones << " m2 +-" << standDev << " (" << meanSizeStones * 10000 << " cm2)" << endl;
++				auto_seg_log << dateStamp() << " Average size of stones (BB) " << meanSizeStones << " m2 +-" << standDev << " (" << meanSizeStones * 10000 << " cm2)" << std::endl;
+ 
+ 				std::sort(stonesSize.begin(), stonesSize.end());
+ 				bool evenAmount = (stonesSize.size() % 2 == 0);
+@@ -2294,10 +2294,10 @@ void ccAutoSeg::doAction()
+ 				double evenAmountMedian = (stonesSize[oddAmountIdx - 1] + stonesSize[oddAmountIdx]) / 2;
+ 				double medianSizeStones = evenAmount ? evenAmountMedian : stonesSize[oddAmountIdx];
+ 
+-				auto_seg_log << dateStamp() << " Median size of stones (BB) " << medianSizeStones << " m2 (" << medianSizeStones * 10000 << " cm2)" << endl;
++				auto_seg_log << dateStamp() << " Median size of stones (BB) " << medianSizeStones << " m2 (" << medianSizeStones * 10000 << " cm2)" << std::endl;
+ 			}
+ 
+-			auto_seg_log << dateStamp() << " Contour generation done" << endl;
++			auto_seg_log << dateStamp() << " Contour generation done" << std::endl;
+ 		}
+ 
+ 		ccGLWindowInterface* win = m_app->getActiveGLWindow();
+diff --git a/qManualSeg/CMakeLists.txt b/qManualSeg/CMakeLists.txt
+index f2da8a7..215f259 100644
+--- a/qManualSeg/CMakeLists.txt
++++ b/qManualSeg/CMakeLists.txt
+@@ -24,7 +24,7 @@ if ( PLUGIN_STANDARD_MASONRY_QMANUAL_SEG )
+ 	# Find Packages
+ 	# Find PCL
+ 	#set( PCL_DIR "C:/Program Files/PCL 1.9.1") #DGM: can't do that as it will obviously conflict with most of the users settings ;)
+-	find_package( PCL 1.9.1 REQUIRED )
++	find_package( PCL 1.9.1 REQUIRED COMPONENTS common kdtree )
+ 
+ 	# Find OpenCV
+ 	#set( OpenCV_DIR "C:/opencv/build" ) #DGM: can't do that as it will obviously conflict with most of the users settings ;)
+diff --git a/qManualSeg/qManualSeg.cpp b/qManualSeg/qManualSeg.cpp
+index 9df981a..c9bb4ac 100644
+--- a/qManualSeg/qManualSeg.cpp
++++ b/qManualSeg/qManualSeg.cpp
+@@ -660,7 +660,7 @@ static ccPointCloud* GetMortarMaps(ccPointCloud* f_cloudStones, ccPointCloud* f_
+ 			sfIdxD = f_skelMortar->addScalarField(MortarRelativeDepthSFName);
+ 		}
+ 
+-		CCCoreLib::ScalarField* depthSF = f_skelMortar->getScalarField(sfIdxD);
++		CCCoreLib::ScalarField* depthSF = f_skelMortar->getScalarField(sfIdxD).get();
+ 		if (depthSF)
+ 		{
+ 			for (unsigned int i = 0; i < distStD2.size(); i++)
+@@ -688,7 +688,7 @@ static ccPointCloud* GetMortarMaps(ccPointCloud* f_cloudStones, ccPointCloud* f_
+ 			sfIdxW = f_skelMortar->addScalarField(MortarRelativeWidthSFName);
+ 		}
+ 
+-		CCCoreLib::ScalarField* widthSF = f_skelMortar->getScalarField(sfIdxW);
++		CCCoreLib::ScalarField* widthSF = f_skelMortar->getScalarField(sfIdxW).get();
+ 		if (widthSF)
+ 		{
+ 			for (unsigned int i = 0; i < distStW.size(); i++)
+@@ -807,7 +807,7 @@ void ccManualSeg::doAction()
+ 					{
+ 						idxStone = i;
+ 						m_app->dispToConsole("Stone cloud found!", ccMainAppInterface::STD_CONSOLE_MESSAGE);
+-						auto_seg_log << DateStamp() << " Stone cloud found" << endl;
++						auto_seg_log << DateStamp() << " Stone cloud found" << std::endl;
+ 					}
+ 				}
+ 
+@@ -815,7 +815,7 @@ void ccManualSeg::doAction()
+ 				{
+ 					idxMortar = i;
+ 					m_app->dispToConsole("Mortar cloud found!", ccMainAppInterface::STD_CONSOLE_MESSAGE);
+-					auto_seg_log << DateStamp() << " Mortar cloud found" << endl;
++					auto_seg_log << DateStamp() << " Mortar cloud found" << std::endl;
+ 				}
+ 			}
+ 		}
+@@ -906,7 +906,7 @@ void ccManualSeg::doAction()
+ 	{
+ 		int sfindex = cloudStone->getScalarFieldIndexByName("Stone Index");
+ 		assert(sfindex != 0);
+-		CCCoreLib::ScalarField* stIdSF = cloudStone->getScalarField(sfindex);
++		CCCoreLib::ScalarField* stIdSF = cloudStone->getScalarField(sfindex).get();
+ 
+ 		for (unsigned i = 0; i < cloudStone->size(); i++)
+ 		{
+@@ -918,15 +918,15 @@ void ccManualSeg::doAction()
+ 		sort(allStIdx.begin(), allStIdx.end());
+ 		maxStoneId = static_cast<int>(allStIdx.back());
+ 
+-		auto_seg_log << DateStamp() << " Evaluating " << polyIdx.size() + recIdx.size() << " polylines..." << endl;
++		auto_seg_log << DateStamp() << " Evaluating " << polyIdx.size() + recIdx.size() << " polylines..." << std::endl;
+ 
+ 		// Rectangular polyline 
+ 		if (recIdx.size() != 0)
+ 		{
+-			auto_seg_log << DateStamp() << " Deleting incorrectly identified stones: " << recIdx.size() << "..." << endl;
++			auto_seg_log << DateStamp() << " Deleting incorrectly identified stones: " << recIdx.size() << "..." << std::endl;
+ 			for (size_t polyIndex = 0; polyIndex < recIdx.size(); ++polyIndex)
+ 			{
+-				auto_seg_log << DateStamp() << " Polyline " << polyIndex + 1 << "/" << recIdx.size() << endl;
++				auto_seg_log << DateStamp() << " Polyline " << polyIndex + 1 << "/" << recIdx.size() << std::endl;
+ 
+ 				ccPolyline* poly = static_cast<ccPolyline*>(polys[polyIndex]);
+ 
+@@ -952,10 +952,10 @@ void ccManualSeg::doAction()
+ 		// Standard polylines
+ 		if (polyIdx.size() != 0)
+ 		{
+-			auto_seg_log << DateStamp() << " Correcting boundaries of stones (" << polyIdx.size() << ")..." << endl;
++			auto_seg_log << DateStamp() << " Correcting boundaries of stones (" << polyIdx.size() << ")..." << std::endl;
+ 			for (size_t polyIndex = 0; polyIndex < polyIdx.size(); ++polyIndex)
+ 			{
+-				auto_seg_log << DateStamp() << " Polyline " << polyIndex + 1 << "/" << polyIdx.size() << endl;
++				auto_seg_log << DateStamp() << " Polyline " << polyIndex + 1 << "/" << polyIdx.size() << std::endl;
+ 
+ 				ccPolyline* poly = static_cast<ccPolyline*>(polys[polyIndex]);
+ 				vector<unsigned> vs = pointIdx(cloudStone, poly);
+@@ -984,7 +984,7 @@ void ccManualSeg::doAction()
+ 					k = 3;
+ 					kLabel = " (Correcting previously segmented stone)";
+ 				}
+-				auto_seg_log << DateStamp() << " Case " << k << kLabel << endl;
++				auto_seg_log << DateStamp() << " Case " << k << kLabel << std::endl;
+ 
+ 				switch (k)
+ 				{
+@@ -1166,7 +1166,7 @@ void ccManualSeg::doAction()
+ 				nsfIdx = new_CloudStone->addScalarField("Stone Index");
+ 			}
+ 
+-			new_stIdSF = new_CloudStone->getScalarField(nsfIdx);
++			new_stIdSF = new_CloudStone->getScalarField(nsfIdx).get();
+ 			if (new_stIdSF)
+ 			{
+ 				for (size_t i = 0; i < rStPairs.size(); ++i)
+@@ -1244,7 +1244,7 @@ void ccManualSeg::doAction()
+ 
+ 	// Mortar maps
+ 	{
+-		auto_seg_log << DateStamp() << " Starting mortar maps generation..." << endl;
++		auto_seg_log << DateStamp() << " Starting mortar maps generation..." << std::endl;
+ 
+ 		// Moving the clouds to center in case they were not 
+ 		CCVector3 minBox0, maxBox0;
+@@ -1272,7 +1272,7 @@ void ccManualSeg::doAction()
+ 		if (mortarMaps)
+ 		{
+ 			m_app->addToDB(mortarMaps, true, true, false, true);
+-			auto_seg_log << DateStamp() << " Mortar maps OK" << endl;
++			auto_seg_log << DateStamp() << " Mortar maps OK" << std::endl;
+ 		}
+ 	}
+ 
+@@ -1339,7 +1339,7 @@ void ccManualSeg::doAction()
+ 		}
+ 
+ 		// contours in an alternative way using stone indexes and original cloud
+-		auto_seg_log << DateStamp() << " Starting contours regeneration" << endl;
++		auto_seg_log << DateStamp() << " Starting contours regeneration" << std::endl;
+ 
+ 		//generating contour polylines
+ 		ccHObject* nContoursContainer = new ccHObject("Stone contours");
+@@ -1349,7 +1349,7 @@ void ccManualSeg::doAction()
+ 		{
+ 			if (ve.size() != 0)
+ 			{
+-				auto_seg_log << DateStamp() << " Polyline " << polylineIndex + 1 << "/" << vecStones.size() << endl;
++				auto_seg_log << DateStamp() << " Polyline " << polylineIndex + 1 << "/" << vecStones.size() << std::endl;
+ 				ccPolyline* contour = ContourPoly2(new_CloudStone, ve, QString("stone %1").arg(polylineIndex));
+ 				if (contour)
+ 				{
+@@ -1359,7 +1359,7 @@ void ccManualSeg::doAction()
+ 			}
+ 		}
+ 
+-		auto_seg_log << DateStamp() << " Contours regeneration done" << endl;
++		auto_seg_log << DateStamp() << " Contours regeneration done" << std::endl;
+ 
+ 		if (nContoursContainer->getChildrenNumber() != 0)
+ 		{
