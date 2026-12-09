@@ -6,6 +6,9 @@ QMainWindow { background: @canvas; }
 QMainWindow::separator { background: transparent; width: 8px; height: 8px; }
 QMdiArea { border: none; }
 
+/* Plain grouping frames left at the designer default ("styled panel") draw a stray box
+   around single rows in about 50 dialogs: they are layout helpers, not panels. */
+.QFrame[frameShape="6"] { border: none; }
 QFrame#shellCard { background: @panel; border: 1px solid @line; border-radius: 12px; }
 QLabel#shellSectionHeader {
 	background: @panel; color: @muted; font-weight: 600;

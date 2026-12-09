@@ -26,6 +26,8 @@
 #include <QIconEngine>
 #include <QImage>
 #include <QPainter>
+#include <QDirIterator>
+#include <QFileInfo>
 #include <QPixmap>
 #include <QRegularExpression>
 #include <QSvgRenderer>
@@ -141,6 +143,34 @@ namespace
 
 			// --- general ----------------------------------------------------
 			b["ccPlus"]        = "<path d='M12 5v14M5 12h14'/>";
+			// --- plugin dialogs and plugin commands (resources under :/CC/plugin/<name>/images) ---
+			b["iconSwap"]          = c_swap;
+			b["iconLoad"]          = c_folder;
+			b["iconSave"]          = c_save;
+			b["iconCreate"]        = "<path d='M12 5v14M5 12h14'/>";
+			b["iconClassify"]      = "<path d='M4 6h7v5H4zM13 13h7v5h-7z'/><path d='M11 8.5h4.5V13M13 15.5H8.5V11'/>";
+			b["ccSmallValidate"]   = "<path d='M5 12.5l4.5 4.5L19 7.5'/>";
+			b["ccCancel"]          = "<path d='M6 6l12 12M18 6L6 18'/>";
+			b["ccStart"]           = "<path d='M8 5l11 7-11 7z'/>";
+			b["ccSmallPause"]      = "<path d='M8 5v14M16 5v14'/>";
+			b["icon_delete"]       = c_trash;
+			b["warning"]           = "<path d='M12 4l9 16H3z'/><path d='M12 10v5M12 17.5v.5'/>";
+			b["mapIcon"]           = "<path d='M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z'/><path d='M9 4v14M15 6v14'/>";
+			b["extractKD"]         = "<rect x='4' y='4' width='16' height='16' rx='1'/><path d='M11 4v16M11 12h9M4 9h7'/>";
+			b["extractFM"]         = "<circle cx='12' cy='12' r='2'/><path d='M12 5a7 7 0 0 1 7 7M12 19a7 7 0 0 1-7-7'/><path d='M12 2.5a9.5 9.5 0 0 1 9.5 9.5' opacity='.5'/>";
+			b["shpFile"]           = "<path d='M6 3h8l4 4v14H6z'/><path d='M14 3v4h4'/><path d='M9 17l2-5 4 1.5-1 3.5z'/>";
+			b["csvFile"]           = "<path d='M6 3h8l4 4v14H6z'/><path d='M14 3v4h4'/><path d='M9 12h6M9 15h6M9 18h6'/>";
+			b["classifIcon"]       = "<circle cx='12' cy='12' r='8'/><path d='M12 12V4M12 12l6.9 4M12 12l-6.9 4'/>";
+			b["stereogram"]        = "<circle cx='12' cy='12' r='8'/><path d='M4 12h16M12 4v16'/><path d='M12 4a12 12 0 0 1 0 16M12 4a12 12 0 0 0 0 16'/>";
+			b["icon_rgb"]          = "<circle cx='12' cy='9' r='4.5'/><circle cx='9' cy='14.5' r='4.5'/><circle cx='15' cy='14.5' r='4.5'/>";
+			b["icon_hsv"]          = "<circle cx='12' cy='12' r='8'/><circle cx='12' cy='12' r='3'/><path d='M12 4v5M19 16l-4.4-2.5M5 16l4.4-2.5'/>";
+			b["icon_scalar"]       = "<path d='M4 18V6M4 18h16'/><path d='M7 15l4-5 3 3 5-6'/>";
+			b["icon_quantif_h"]    = "<path d='M4 19h16'/><path d='M6 19v-5h3v5M10.5 19V8h3v11M15 19v-8h3v8'/>";
+			b["icon_quantif_k"]    = "<g fill='$c' stroke='none'><circle cx='7' cy='8' r='1.5'/><circle cx='10' cy='6.5' r='1.5'/><circle cx='8.5' cy='11' r='1.5'/><circle cx='15' cy='15' r='1.5'/><circle cx='18' cy='17' r='1.5'/><circle cx='16.5' cy='12.5' r='1.5'/></g><circle cx='8.5' cy='8.5' r='5'/><circle cx='16.5' cy='15' r='5'/>";
+			b["loadProfileIcon"]   = "<path d='M4 20V4'/><path d='M4 6c6 0 6 5 3 7s-1 6 5 6'/><path d='M17 4v8M14 9l3 3 3-3'/>";
+			b["distToProfileIcon"] = "<path d='M5 20V4'/><path d='M5 6c5 1 5 5 3 7s0 6 4 6'/><path d='M11 11h8M16 8l3 3-3 3'/>";
+			b["createMapIcon"]     = "<rect x='3' y='5' width='18' height='14' rx='1.5'/><path d='M3 10h18M3 14.5h18M9 5v14M15 5v14'/>";
+
 			b["ccMinus"]       = "<path d='M5 12h14'/>";
 			b["ccOpen"]        = c_folder;
 			b["ccSave"]        = c_save;
@@ -400,6 +430,21 @@ void ccShellIcons::Install()
 				{
 					s_byFingerprint.insert(fingerprint, it.key());
 				}
+			}
+		}
+	}
+
+	// plugins keep their pictures under their own prefix (:/CC/plugin/<name>/images/<icon>.png)
+	QDirIterator it(QStringLiteral(":/CC/plugin"), QDir::Files, QDirIterator::Subdirectories);
+	while (it.hasNext())
+	{
+		const QString path = it.next();
+		if (Bodies().contains(QFileInfo(path).completeBaseName()))
+		{
+			const size_t fingerprint = Fingerprint(QIcon(path));
+			if (fingerprint != 0 && !s_byFingerprint.contains(fingerprint))
+			{
+				s_byFingerprint.insert(fingerprint, QFileInfo(path).completeBaseName());
 			}
 		}
 	}
