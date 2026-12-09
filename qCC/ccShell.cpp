@@ -561,6 +561,12 @@ bool ccShell::Enabled()
 	return s_enabled;
 }
 
+QString ccShell::AttentionButtonStyle()
+{
+	return Enabled() ? QStringLiteral("color: #FFFFFF; background-color: #B5532F; border-color: #B5532F; font-weight: 600;")
+	                 : QStringLiteral("color: white; background-color:red;");
+}
+
 QString ccShell::WindowStateKey()
 {
 	return Enabled() ? ccPS::MainWinState() + QStringLiteral("Shell") : ccPS::MainWinState();

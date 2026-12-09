@@ -17,6 +17,8 @@
 
 #include "ccVolumeCalcTool.h"
 
+#include "ccShell.h"
+
 // Local
 #include "mainwindow.h"
 
@@ -331,7 +333,7 @@ void ccVolumeCalcTool::gridIsUpToDate(bool state)
 	else
 	{
 		// red button
-		m_ui->updatePushButton->setStyleSheet("color: white; background-color:red;");
+		m_ui->updatePushButton->setStyleSheet(ccShell::AttentionButtonStyle());
 	}
 	m_ui->updatePushButton->setDisabled(state);
 	m_ui->clipboardPushButton->setEnabled(state);

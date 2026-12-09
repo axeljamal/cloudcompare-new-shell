@@ -150,6 +150,10 @@ class ccShell : public QObject
 	static bool Enabled();
 	//! Key under which the main window layout is saved (kept apart from the classic one)
 	static QString WindowStateKey();
+
+	//! Style sheet of a button that asks for attention ("the grid is out of date: update it")
+	/** Classic interface: white on red, as before. New shell: the accent colour. **/
+	static QString AttentionButtonStyle();
 	//! Call once, after the plugins are loaded and before the window is shown
 	static void Install(QMainWindow* window);
 	//! Call once, right after the window is first shown

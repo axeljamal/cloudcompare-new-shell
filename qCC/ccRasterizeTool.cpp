@@ -17,6 +17,8 @@
 
 #include "ccRasterizeTool.h"
 
+#include "ccShell.h"
+
 // Local
 #include "ccContourLinesGenerator.h"
 #include "ccKrigingParamsDialog.h"
@@ -655,7 +657,7 @@ void ccRasterizeTool::gridIsUpToDate(bool state)
 	else
 	{
 		// red button
-		m_ui->updateGridPushButton->setStyleSheet("color: white; background-color:red;");
+		m_ui->updateGridPushButton->setStyleSheet(ccShell::AttentionButtonStyle());
 	}
 
 	m_ui->updateGridPushButton->setDisabled(state);
