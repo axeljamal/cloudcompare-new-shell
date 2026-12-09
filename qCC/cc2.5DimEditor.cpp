@@ -17,6 +17,8 @@
 
 #include "cc2.5DimEditor.h"
 
+#include "ccShell.h"
+
 // Local
 #include "ccBoundingBoxEditorDlg.h"
 #include "mainwindow.h"
@@ -94,8 +96,11 @@ void cc2Point5DimEditor::create2DView(QFrame* parentFrame)
 
 		ccGui::ParamStruct params = m_glWindow->getDisplayParameters();
 		// black (text) & white (background) display by default
-		params.backgroundCol          = ccColor::white;
-		params.textDefaultCol         = ccColor::black;
+		if (!ccShell::Enabled()) // (the new shell keeps its themed colours: a white block is harsh on the dark theme)
+		{
+			params.backgroundCol  = ccColor::white;
+			params.textDefaultCol = ccColor::black;
+		}
 		params.drawBackgroundGradient = false;
 		params.decimateMeshOnMove     = false;
 		params.displayCross           = false;
