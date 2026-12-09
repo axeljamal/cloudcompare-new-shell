@@ -32,6 +32,24 @@ QLineEdit, QPlainTextEdit, QTextEdit {
 	padding: 3px 8px; selection-background-color: @accent; selection-color: #FFFFFF;
 }
 QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus { border-color: @accent; }
+/* a field that only shows a value (file path...) must not look like something to type in */
+QLineEdit[readOnly="true"] { background: transparent; border-color: transparent; color: @muted; padding-left: 2px; }
+
+/* tick boxes and radio buttons: the default ones have no visible outline on the dark theme */
+QCheckBox::indicator, QGroupBox::indicator {
+	width: 14px; height: 14px; border: 1px solid @muted; border-radius: 4px; background: @field;
+}
+QCheckBox::indicator:checked, QGroupBox::indicator:checked {
+	background: @accent; border-color: @accent; image: url(:/shell/check.svg);
+}
+QCheckBox::indicator:indeterminate { background: @muted; border-color: @muted; }
+QCheckBox::indicator:disabled, QGroupBox::indicator:disabled { border-color: @line; }
+QCheckBox::indicator:checked:disabled, QGroupBox::indicator:checked:disabled { background: @muted; border-color: @muted; }
+QRadioButton::indicator {
+	width: 14px; height: 14px; border: 1px solid @muted; border-radius: 8px; background: @field;
+}
+QRadioButton::indicator:checked { border: 5px solid @accent; width: 6px; height: 6px; background: #FFFFFF; }
+QRadioButton::indicator:disabled { border-color: @line; }
 
 QGroupBox { border: 1px solid @line; border-radius: 10px; margin-top: 12px; padding-top: 8px; }
 QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color: @muted; }

@@ -19,6 +19,7 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QEvent>
 #include <QFile>
 #include <QHash>
@@ -218,6 +219,17 @@ namespace
 			b["sectionExtraction"]           = "<path d='M3 18c4-11 14-11 18 0M3 18h18M12 4v16' /><path d='M12 4v16' stroke-dasharray='2 2'/>";
 			b["orthoSections"]               = "<path d='M3 18c4-11 14-11 18 0M7 6v14M12 6v14M17 6v14'/>";
 
+			// --- column types (text file import) ---------------------------
+			b["typeXCoordinate"] = "<path d='M7 6l10 12M17 6L7 18'/>";
+			b["typeYCoordinate"] = "<path d='M7 6l5 6 5-6M12 12v6'/>";
+			b["typeZCoordinate"] = "<path d='M7 6h10L7 18h10'/>";
+			b["typeNormal"]      = "<path d='M3 19c5-3 13-3 18 0M12 16V4M8 8l4-4 4 4'/>";
+			b["typeRgbCcolor"]   = "<circle cx='9' cy='9' r='5'/><circle cx='15' cy='9' r='5'/><circle cx='12' cy='14.5' r='5'/>";
+			b["typeGrayColor"]   = "<circle cx='12' cy='12' r='8'/><path d='M12 4a8 8 0 0 1 0 16z' fill='$c' stroke='none'/>";
+			b["typeSF"]          = c_bars;
+			b["typePositiveSF"]  = "<path d='M4 20V11M9 20V6M14 20v-6M2 20h14M19 4v6M16 7h6'/>";
+			b["typeQuaternion"]  = QByteArray(c_reset) + "<circle cx='12' cy='12' r='1.8' fill='$c' stroke='none'/>";
+
 			// --- short names used by the QML tool bar -----------------------
 			b["open"]    = c_folder;
 			b["save"]    = c_save;
@@ -301,7 +313,23 @@ namespace
 		{
 			if (event->type() == QEvent::Show)
 			{
-				if (QAbstractButton* button = qobject_cast<QAbstractButton*>(watched))
+				if (QComboBox* combo = qobject_cast<QComboBox*>(watched))
+				{
+					// (drop-down entries, e.g. the column types of the text file import)
+					for (int i = 0; i < combo->count(); ++i)
+					{
+						const QIcon icon = combo->itemIcon(i);
+						if (!icon.isNull())
+						{
+							const QIcon themed = ccShellIcons::Themed(icon);
+							if (themed.cacheKey() != icon.cacheKey())
+							{
+								combo->setItemIcon(i, themed);
+							}
+						}
+					}
+				}
+				else if (QAbstractButton* button = qobject_cast<QAbstractButton*>(watched))
 				{
 					QToolButton* toolButton = qobject_cast<QToolButton*>(button);
 					QAction*     action     = toolButton ? toolButton->defaultAction() : nullptr;

@@ -684,7 +684,9 @@ void ccShell::AfterShow()
 		}
 		QTimer::singleShot(delay > 0 ? delay : 3500, shell, [shell, shot]()
 		                   {
-			                   shell->m_window->grab().save(shot);
+			                   // (a dialog in front is what we want to look at)
+			                   QWidget* front = QApplication::activeModalWidget();
+			                   (front ? front : shell->m_window)->grab().save(shot);
 			                   std::_Exit(0); /* (skips the "quit?" prompt) */ });
 	}
 }
