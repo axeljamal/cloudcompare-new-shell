@@ -403,6 +403,11 @@ namespace
 				else if (QLineEdit* edit = qobject_cast<QLineEdit*>(watched))
 				{
 					// (the magnifier of search fields)
+					if (edit->placeholderText() == QString::fromUtf8("\xF0\x9F\x94\x8D")) // (a magnifier emoji stands in for an icon)
+					{
+						edit->setPlaceholderText(QObject::tr("Filter"));
+						edit->addAction(ccShellIcons::Icon(QStringLiteral("search")), QLineEdit::LeadingPosition);
+					}
 					const QList<QAction*> actions = edit->actions();
 					for (QAction* action : actions)
 					{

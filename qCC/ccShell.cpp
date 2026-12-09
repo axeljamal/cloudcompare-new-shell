@@ -750,6 +750,23 @@ void ccShell::AfterShow()
 		QTimer::singleShot(delay > 0 ? delay : 3500, shell, [shell, shot]()
 		                   {
 			                   // (a dialog in front is what we want to look at)
+			                   if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_TIP"))
+			                   {
+				                   // (test: ask for the tooltip of the first cut-off name in Properties and print it)
+				                   QTreeView* properties = MainWindow::TheInstance()->findChild<QTreeView*>("propertiesTreeView");
+				                   for (int row = 0; properties && row < properties->model()->rowCount(); ++row)
+				                   {
+					                   const QModelIndex index = properties->model()->index(row, 0);
+					                   const QRect       rect  = properties->visualRect(index);
+					                   if (properties->fontMetrics().horizontalAdvance(index.data().toString()) + 8 > rect.width() && rect.isValid())
+					                   {
+						                   QHelpEvent help(QEvent::ToolTip, rect.center(), properties->viewport()->mapToGlobal(rect.center()));
+						                   QApplication::sendEvent(properties->viewport(), &help);
+						                   fprintf(stderr, "[shot] cell '%s' tooltip '%s'\n", qPrintable(index.data().toString()), qPrintable(QToolTip::text()));
+						                   break;
+					                   }
+				                   }
+			                   }
 			                   QWidget* front = QApplication::activeModalWidget();
 			                   for (QWidget* top : QApplication::topLevelWidgets())
 			                   {
