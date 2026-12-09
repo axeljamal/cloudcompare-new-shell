@@ -27,6 +27,7 @@
 #include <QImage>
 #include <QPainter>
 #include <QPixmap>
+#include <QRegularExpression>
 #include <QSvgRenderer>
 #include <QToolButton>
 #include <QWidget>
@@ -313,6 +314,27 @@ namespace
 		{
 			if (event->type() == QEvent::Show)
 			{
+				// About 25 dialogs hard-code pure red in their own style sheet ("color: red",
+				// "background-color: red"). Shown as they are, they clash with the theme and the
+				// text is hard to read on the dark one: map them to the theme's warning colours.
+				if (QWidget* widget = qobject_cast<QWidget*>(watched))
+				{
+					const QString sheet = widget->styleSheet();
+					if (sheet.contains(QLatin1String("red")))
+					{
+						static const QRegularExpression fill(QStringLiteral("background-color\\s*:\\s*red\\b"));
+						static const QRegularExpression ink(QStringLiteral("(?<![-\\w])color\\s*:\\s*red\\b"));
+						const bool                      dark  = s_normal.lightness() > 128; // (light text = dark theme)
+						QString                         fixed = sheet;
+						fixed.replace(fill, QStringLiteral("background-color: #B5532F; border-color: #B5532F"));
+						fixed.replace(ink, dark ? QStringLiteral("color: #F97066") : QStringLiteral("color: #B42318"));
+						if (fixed != sheet)
+						{
+							widget->setStyleSheet(fixed);
+						}
+					}
+				}
+
 				if (QComboBox* combo = qobject_cast<QComboBox*>(watched))
 				{
 					// (drop-down entries, e.g. the column types of the text file import)

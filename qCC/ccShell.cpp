@@ -66,6 +66,7 @@
 #include <QHelpEvent>
 #include <QHeaderView>
 #include <QTreeView>
+#include <QDialog>
 #include <QToolBar>
 #include <QWidgetAction>
 #include <QToolButton>
@@ -664,13 +665,14 @@ void ccShell::AfterShow()
 		{
 			QTimer::singleShot(1500, shell, []()
 			                   {
-				                   ccMainAppInterface* app  = MainWindow::TheInstance();
-				                   ccHObject*          root = app ? app->dbRootObject() : nullptr;
-				                   ccHObject*          file = (root && root->getChildrenNumber()) ? root->getChild(0) : nullptr;
-				                   ccHObject*          item = (file && file->getChildrenNumber()) ? file->getChild(0) : file;
-				                   if (item)
+				                   // (CC_SHELL_SHOT_SELECT=2: the first entity of the first two files, for two-cloud tools)
+				                   QTreeView* tree = MainWindow::TheInstance()->findChild<QTreeView*>("dbTreeView");
+				                   const int  count = std::max(1, qEnvironmentVariableIntValue("CC_SHELL_SHOT_SELECT"));
+				                   for (int i = 0; tree && i < std::min(count, tree->model()->rowCount()); ++i)
 				                   {
-					                   app->setSelectedInDB(item, true);
+					                   const QModelIndex file = tree->model()->index(i, 0);
+					                   const QModelIndex item = tree->model()->rowCount(file) ? tree->model()->index(0, 0, file) : file;
+					                   tree->selectionModel()->select(item, (i == 0 ? QItemSelectionModel::ClearAndSelect : QItemSelectionModel::Select) | QItemSelectionModel::Rows);
 				                   } });
 			const QString actionName = qEnvironmentVariable("CC_SHELL_SHOT_ACTION");
 			if (!actionName.isEmpty())
@@ -681,6 +683,16 @@ void ccShell::AfterShow()
 					                   {
 						                   classic->trigger();
 					                   } });
+				// (CC_SHELL_SHOT_ACCEPT: accept the first dialog, e.g. "choose role", to reach the one behind it)
+				if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_ACCEPT"))
+				{
+					QTimer::singleShot(3500, shell, []()
+					                   {
+						                   if (QDialog* first = qobject_cast<QDialog*>(QApplication::activeModalWidget()))
+						                   {
+							                   first->accept();
+						                   } });
+				}
 			}
 		}
 		if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_PALETTE"))
@@ -692,6 +704,14 @@ void ccShell::AfterShow()
 		                   {
 			                   // (a dialog in front is what we want to look at)
 			                   QWidget* front = QApplication::activeModalWidget();
+			                   for (QWidget* top : QApplication::topLevelWidgets())
+			                   {
+				                   // (some tools open a separate window that is not modal, e.g. cloud-to-cloud distance)
+				                   if (!front && top->isVisible() && qobject_cast<QDialog*>(top))
+				                   {
+					                   front = top;
+				                   }
+			                   }
 			                   (front ? front : shell->m_window)->grab().save(shot);
 			                   std::_Exit(0); /* (skips the "quit?" prompt) */ });
 	}
