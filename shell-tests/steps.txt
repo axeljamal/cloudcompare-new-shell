@@ -1,0 +1,79 @@
+# Core functions, run the same way in every build (dialogs are accepted with their default values).
+# Scene paths: 0 = the loaded file, 0.0 = its cloud; new entities are added after it.
+dump file-loaded
+select 0.0
+dump cloud-selected
+run actionClone
+select 0.0
+run actionComputeOctree
+select 0.0
+run actionComputeNormals
+select 0.0
+run actionSubsample
+select 0.0
+run actionSORFilter
+select 0.0
+run actionNoiseFilter
+select 0.0
+run actionSFGradient
+select 0.0
+run actionExportCoordToSF
+select 0.0
+run actionGaussianFilter
+select 0.0
+run actionComputeStatParams
+select 0.0
+run actionComputeGeometricFeature
+select 0.0
+run actionRemoveDuplicatePoints
+select 0.0
+run actionLabelConnectedComponents
+select 0.0
+run actionComputeMeshAA
+select 0.0
+run actionFitPlane
+select 0.0
+run actionConvertToRGB
+select 0.0
+run actionRGBToGreyScale
+select 0.0
+run actionComputeBestFitBB
+select 0.0
+run actionBBCenterToOrigin
+select 0.0
+run actionApplyScale
+select 0.0
+run actionToggleVisibility
+run actionToggleVisibility
+# interactive tools: they must open over the 3D view and close again
+select 0.0
+run actionSegment
+click cancelButton
+select 0.0
+run actionTranslateRotate
+click cancelButton
+select 0.0
+run actionCrossSection
+click closeButton
+select 0.0
+run actionPointPicking
+click closeButton
+# views
+run actionSetViewTop
+run actionSetViewIso1
+run actionSetOrthoView
+run actionSetCenteredPerspectiveView
+run actionGlobalZoom
+# two clouds
+select 0.0 0.1
+dump two-clouds-selected
+run actionCloudCloudDist
+select 0.0 0.1
+run actionMatchBBCenters
+select 0.0 0.1
+run actionRegister
+select 0.0 0.1
+run actionMerge
+select 0.0
+run actionDelete
+dump end

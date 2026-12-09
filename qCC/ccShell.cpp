@@ -63,6 +63,8 @@
 #include <QSvgRenderer>
 #include <QTimer>
 #include <QToolBar>
+#include <QWidgetAction>
+#include <QToolButton>
 #include <QToolTip>
 #include <QVBoxLayout>
 
@@ -372,6 +374,45 @@ void ccShellCommandModel::refresh()
 		walker.walk(menu, walker.group);
 	}
 
+	// commands that only exist as buttons of the classic toolbars (views, pivot, zoom...):
+	// the toolbars are hidden in the shell, so they must be found here
+	if (m_scope != PluginsOnly)
+	{
+		for (QToolBar* toolbar : m_window->findChildren<QToolBar*>())
+		{
+			const QString heading = CleanTitle(toolbar->windowTitle());
+			walker.group          = heading;
+			QMenu loose;
+			for (QAction* action : toolbar->actions())
+			{
+				if (qobject_cast<QWidgetAction*>(action) || seen.contains(action))
+				{
+					continue;
+				}
+				if (!action->menu() && CleanTitle(action->text()).startsWith(QLatin1String("action")))
+				{
+					// (a few buttons have no proper text: use their tooltip)
+					const QString tip = action->toolTip().section('\n', 0, 0).section(QLatin1String(" ("), 0, 0);
+					if (!tip.isEmpty() && !tip.startsWith(QLatin1String("action")))
+					{
+						seen.insert(action);
+						m_all.push_back({action, tip, heading, heading});
+						continue;
+					}
+				}
+				loose.addAction(action);
+			}
+			walker.walk(&loose, heading);
+			for (QToolButton* button : toolbar->findChildren<QToolButton*>())
+			{
+				if (button->menu())
+				{
+					walker.walk(button->menu(), heading);
+				}
+			}
+		}
+	}
+
 	applyFilter();
 	endResetModel();
 	Q_EMIT countChanged();
@@ -514,6 +555,7 @@ void ccShell::AfterShow()
 	QTimer::singleShot(0, shell, [shell]()
 	                   {
 		                   shell->hideClassicToolbars();
+		                   shell->m_commands->refresh();
 		                   shell->layoutOverlays(); });
 
 	// development aid: CC_SHELL_ICON_SHEET=<file.png> saves a sheet of every line icon, then quits
@@ -605,6 +647,7 @@ ccShell::ccShell(QMainWindow* window)
     , m_viewBar(nullptr)
     , m_palette(nullptr)
 {
+	m_commands->setObjectName("shellCommands"); // (read by shell-tests/probe.cpp)
 	if (QStyle* fusion = QStyleFactory::create("Fusion"))
 	{
 		qApp->setStyle(fusion);
@@ -1005,6 +1048,18 @@ void ccShell::hideClassicToolbars()
 	for (QToolBar* toolbar : m_window->findChildren<QToolBar*>())
 	{
 		toolbar->hide();
+	}
+
+	// A shortcut only works while its command sits on something visible. Many commands
+	// (views 0-9, pick rotation centre, zoom...) sit on the classic toolbars only, so
+	// hiding those would kill their shortcuts: keep them on the window itself.
+	for (QAction* action : m_window->findChildren<QAction*>())
+	{
+		if (!action->isSeparator() && !action->menu() && !m_window->actions().contains(action)
+		    && (!action->shortcut().isEmpty() || !action->objectName().isEmpty()))
+		{
+			m_window->addAction(action);
+		}
 	}
 }
 
