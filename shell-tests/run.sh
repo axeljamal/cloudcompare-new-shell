@@ -22,11 +22,11 @@ one() { # name, build root, extra environment
 	# its own empty settings folder (the probe makes CloudCompare store its settings there)
 	home="$OUT/home-$name-$(date +%s)"
 	rm -rf "$OUT"/home-"$name"* "$OUT/$name.json"; mkdir -p "$home"
-	cp "$ROOT/samples/hill.bin" "$home/hill.bin"
+	cp "$INPUT" "$home/$(basename "$INPUT")"
 	env "$@" CC_PARITY_HOME="$home" \
 		CC_SHADER_PATH="$root/.build/shaders" CC_PLUGIN_PATH="$root/.build/ccPlugins" CC_TRANSLATION_PATH="$root/.build/qCC/translations" \
 		DYLD_INSERT_LIBRARIES="$TOP/build/libccparity.dylib" CC_PARITY_OUT="$OUT/$name.json" CC_PARITY_SCRIPT="$STEPS" \
-		"$root/.build/qCC/CloudCompare.app/Contents/MacOS/CloudCompare" "$home/hill.bin" > "$OUT/$name.log" 2>&1 &
+		"$root/.build/qCC/CloudCompare.app/Contents/MacOS/CloudCompare" "$home/$(basename "$INPUT")" > "$OUT/$name.log" 2>&1 &
 	pid=$!
 	# bring it to the front: commands tied to the active 3D view are greyed out in the background
 	( sleep 2; osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $pid) to true" >/dev/null 2>&1 ) &
@@ -61,6 +61,19 @@ for STEPS in "$@"; do
 	[ "$set_name" = steps ] && OUT="$TOP" || OUT="$TOP/$set_name"
 	mkdir -p "$OUT"
 	echo; echo "#### $set_name"
+	# input: the sample cloud, or a text version of it when the steps file says "# input: text"
+	# (a text file goes through the import dialog, which the probe accepts with its defaults)
+	INPUT="$ROOT/samples/hill.bin"
+	if grep -q '^# input: text' "$STEPS"; then
+		INPUT="$TOP/hill.asc"
+		if [ ! -s "$INPUT" ]; then
+			mkdir -p "$TOP/make-text"; cp "$ROOT/samples/hill.bin" "$TOP/make-text/hill.bin"
+			env CC_PARITY_HOME="$TOP/make-text" DYLD_INSERT_LIBRARIES="$TOP/build/libccparity.dylib" CC_PLUGIN_PATH="$ROOT/.build/ccPlugins" \
+				"$ROOT/.build/qCC/CloudCompare.app/Contents/MacOS/CloudCompare" -SILENT -NO_TIMESTAMP -C_EXPORT_FMT ASC -PREC 6 -AUTO_SAVE OFF \
+				-O "$TOP/make-text/hill.bin" -OCTREE_NORMALS 4.0 -SAVE_CLOUDS FILE "$INPUT" > "$TOP/make-text.log" 2>&1
+		fi
+		[ -s "$INPUT" ] || { echo "could not make $INPUT"; status=1; continue; }
+	fi
 	[ -x "$ORIG/.build/qCC/CloudCompare.app/Contents/MacOS/CloudCompare" ] && one original "$ORIG" || echo "original: not built at $ORIG"
 	one classic "$ROOT" CC_CLASSIC_UI=1
 	one shell "$ROOT"

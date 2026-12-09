@@ -1,0 +1,20 @@
+# input: text
+# A text cloud (x y z scalar nx ny nz): opening it goes through the import dialog, accepted with its defaults.
+dump text-file-loaded
+select 0.0
+dump cloud-selected
+run actionToggleNormals
+run actionToggleSF
+select 0.0
+run actionComputeOctree
+select 0.0
+run actionInvertNormals
+select 0.0
+run actionConvertNormalToHSV
+select 0.0
+run actionExportNormalToSF
+select 0.0
+run actionClearNormals
+select 0.0
+run actionDelete
+dump end
