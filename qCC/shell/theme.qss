@@ -10,9 +10,7 @@ QFrame#shellCard { background: @panel; border: 1px solid @line; border-radius: 1
 QLabel#shellCardTitle { color: @text; font-weight: 600; padding: 10px 12px 4px 12px; }
 QFrame#shellCard QTreeView, QFrame#shellCard QListWidget, QFrame#shellCard QTableView {
 	background: @panel; border: none;
-}
-QFrame#shellCard QTreeView::item:selected, QFrame#shellCard QListWidget::item:selected {
-	background: @sel; color: @text;
+	selection-background-color: @sel; selection-color: @text;
 }
 
 QPushButton {

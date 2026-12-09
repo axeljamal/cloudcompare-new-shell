@@ -17,6 +17,8 @@
 
 #include "ccDBRoot.h"
 
+#include "ccShellIcons.h"
+
 // Local
 #include "ccPropertiesTreeDelegate.h"
 #include "ccSelectChildrenDlg.h"
@@ -713,14 +715,14 @@ QVariant ccDBRoot::data(const QModelIndex& index, int role) const
 		case CC_TYPES::HIERARCHY_OBJECT:
 			if (item->getChildrenNumber())
 			{
-				return gDBRootIcons->icon(item->getClassID(), locked);
+				return ccShellIcons::Themed(gDBRootIcons->icon(item->getClassID(), locked)); // (line icon in the new shell)
 			}
 
 			return {};
 
 		default:
 		{
-			return gDBRootIcons->icon(item->getClassID(), locked);
+			return ccShellIcons::Themed(gDBRootIcons->icon(item->getClassID(), locked)); // (line icon in the new shell)
 		}
 		}
 	}

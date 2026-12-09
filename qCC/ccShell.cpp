@@ -19,6 +19,7 @@
 #include <cstdlib>
 
 // Local
+#include "ccShellIcons.h"
 #include "mainwindow.h"
 
 // qCC_glWindow
@@ -88,23 +89,6 @@ namespace
 	    {"accent", "#B5532F", "#B5532F"},
 	};
 
-	//! Stroke icons (24 x 24 grid), drawn in the colour the QML side asks for
-	QByteArray IconBody(const QString& name)
-	{
-		static const QHash<QString, QByteArray> s_icons = {
-		    {"open", "<path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/>"},
-		    {"save", "<path d='M12 4v11M7 11l5 5 5-5M4 20h16'/>"},
-		    {"move", "<path d='M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3'/>"},
-		    {"cut", "<circle cx='6' cy='18' r='2.5'/><circle cx='18' cy='18' r='2.5'/><path d='M7.5 16L18 4M16.5 16L6 4'/>"},
-		    {"crop", "<path d='M6 2v16h16M2 6h16v16'/>"},
-		    {"ruler", "<path d='M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2'/>"},
-		    {"align", "<path d='M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4'/>"},
-		    {"compare", "<path d='M8 4v16M16 4v16M8 8h8M8 16h8'/>"},
-		    {"search", "<circle cx='11' cy='11' r='6.5'/><path d='M16 16l5 5'/>"},
-		};
-		return s_icons.value(name);
-	}
-
 	class ShellIconProvider : public QQuickImageProvider
 	{
 	  public:
@@ -116,12 +100,9 @@ namespace
 		// id = "<icon name>/<RRGGBB>"
 		QImage requestImage(const QString& id, QSize* size, const QSize& requestedSize) override
 		{
-			const QStringList parts  = id.split('/');
-			const QByteArray  colour = parts.value(1, QStringLiteral("808080")).toLatin1();
-			const int         side   = requestedSize.width() > 0 ? requestedSize.width() : 48;
-
-			const QByteArray svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#" + colour
-			                       + "' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'>" + IconBody(parts.value(0)) + "</svg>";
+			const QStringList parts = id.split('/');
+			const int         side  = requestedSize.width() > 0 ? requestedSize.width() : 48;
+			const QByteArray  svg   = ccShellIcons::Svg(parts.value(0), QColor(QLatin1Char('#') + parts.value(1, QStringLiteral("808080"))));
 
 			QImage image(side, side, QImage::Format_ARGB32_Premultiplied);
 			image.fill(Qt::transparent);
@@ -517,6 +498,8 @@ void ccShell::Install(QMainWindow* window)
 	// the 3D views are QOpenGLWidgets: Qt Quick has to render with OpenGL as well
 	QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 
+	ccShellIcons::Install();
+
 	s_instance = new ccShell(window);
 }
 
@@ -533,6 +516,33 @@ void ccShell::AfterShow()
 		                   shell->hideClassicToolbars();
 		                   shell->layoutOverlays(); });
 
+	// development aid: CC_SHELL_ICON_SHEET=<file.png> saves a sheet of every line icon, then quits
+	const QString sheet = qEnvironmentVariable("CC_SHELL_ICON_SHEET");
+	if (!sheet.isEmpty())
+	{
+		const QStringList names   = ccShellIcons::Names();
+		const int         columns = 12;
+		const int         cell    = 96;
+		const int         rows    = (static_cast<int>(names.size()) + columns - 1) / columns;
+		QImage            image(columns * cell, rows * cell, QImage::Format_ARGB32_Premultiplied);
+		image.fill(QColor(shell->m_colors.value("panel").toString()));
+		QPainter painter(&image);
+		painter.setPen(QColor(shell->m_colors.value("muted").toString()));
+		QFont font = painter.font();
+		font.setPixelSize(9);
+		painter.setFont(font);
+		for (int i = 0; i < names.size(); ++i)
+		{
+			const QRect box((i % columns) * cell, (i / columns) * cell, cell, cell);
+			ccShellIcons::Icon(names[i]).paint(&painter, box.adjusted(24, 10, -24, -38));
+			ccShellIcons::Icon(names[i]).paint(&painter, QRect(box.x() + 6, box.y() + 6, 16, 16));
+			painter.drawText(box.adjusted(2, 62, -2, -2), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWrapAnywhere, names[i]);
+		}
+		painter.end();
+		image.save(sheet);
+		std::_Exit(0);
+	}
+
 	// development aid: CC_SHELL_SHOT=<file.png> saves a picture of the window, then quits
 	const QString shot = qEnvironmentVariable("CC_SHELL_SHOT");
 	if (!shot.isEmpty())
@@ -548,6 +558,30 @@ void ccShell::AfterShow()
 				                   {
 					                   segments[tab]->click();
 				                   } });
+		}
+		// (CC_SHELL_SHOT_SELECT selects the first loaded entity, CC_SHELL_SHOT_ACTION then runs a command by name)
+		if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_SELECT"))
+		{
+			QTimer::singleShot(1500, shell, []()
+			                   {
+				                   ccMainAppInterface* app  = MainWindow::TheInstance();
+				                   ccHObject*          root = app ? app->dbRootObject() : nullptr;
+				                   ccHObject*          file = (root && root->getChildrenNumber()) ? root->getChild(0) : nullptr;
+				                   ccHObject*          item = (file && file->getChildrenNumber()) ? file->getChild(0) : file;
+				                   if (item)
+				                   {
+					                   app->setSelectedInDB(item, true);
+				                   } });
+			const QString actionName = qEnvironmentVariable("CC_SHELL_SHOT_ACTION");
+			if (!actionName.isEmpty())
+			{
+				QTimer::singleShot(2500, shell, [shell, actionName]()
+				                   {
+					                   if (QAction* classic = shell->m_window->findChild<QAction*>(actionName))
+					                   {
+						                   classic->trigger();
+					                   } });
+			}
 		}
 		if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_PALETTE"))
 		{
@@ -700,6 +734,8 @@ void ccShell::applyTheme()
 	{
 		m_mdi->setBackground(colour("canvas"));
 	}
+
+	ccShellIcons::SetColours(colour("text"), colour("muted"));
 
 	// 3D views: same ground as the window (not saved: the Display settings stay the user's)
 	{
@@ -914,6 +950,7 @@ QQuickWidget* ccShell::createOverlay(const QString& qmlFile)
 {
 	QQuickWidget* overlay = new QQuickWidget(m_mdi);
 	overlay->setAttribute(Qt::WA_TranslucentBackground);
+	overlay->setAttribute(Qt::WA_AlwaysStackOnTop); // (needed for real transparency over the OpenGL view: without it the rounded corners come out black)
 	overlay->setClearColor(Qt::transparent);
 	overlay->setResizeMode(QQuickWidget::SizeViewToRootObject);
 	overlay->engine()->addImageProvider("shell", new ShellIconProvider); // (owned by the engine)
@@ -952,7 +989,7 @@ void ccShell::layoutOverlays()
 
 	const QSize area = m_mdi->size();
 
-	m_viewBar->move(std::max(0, (area.width() - m_viewBar->width()) / 2), 12);
+	m_viewBar->move(std::max(0, (area.width() - m_viewBar->width()) / 2), 40); // (below the 3D view's top message line)
 	// (the 3D view draws its scale bar and axes in the bottom-right corner: keep clear of them)
 	const int toolbarX = std::min((area.width() - m_toolbar->width()) / 2, area.width() - m_toolbar->width() - 300);
 	m_toolbar->move(std::max(12, toolbarX), std::max(0, area.height() - m_toolbar->height() - 16));
