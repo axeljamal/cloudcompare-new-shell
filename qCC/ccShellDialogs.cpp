@@ -23,25 +23,35 @@
 #include <ccHObject.h>
 
 // Qt
+#include <QAbstractItemView>
+#include <QAbstractSpinBox>
 #include <QApplication>
 #include <QBoxLayout>
 #include <QColorDialog>
+#include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QErrorMessage>
 #include <QEvent>
 #include <QFileDialog>
 #include <QFontDialog>
+#include <QFormLayout>
 #include <QFrame>
+#include <QGridLayout>
+#include <QGroupBox>
 #include <QInputDialog>
 #include <QLabel>
 #include <QLayout>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QProgressDialog>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSet>
+#include <QStackedWidget>
 #include <QStyle>
 #include <QTabBar>
+#include <QTabWidget>
 
 namespace
 {
@@ -223,6 +233,24 @@ namespace
 		return after - before;
 	}
 
+	//! Section titles (group boxes) as small headings
+	/** The fonts come from the style sheet (theme.qss), so that they survive a theme change; a font is
+	    inherited, so the content of a section is marked to get the plain one back, unless it has its own. **/
+	void StyleSections(QDialog* dialog)
+	{
+		for (QGroupBox* box : dialog->findChildren<QGroupBox*>())
+		{
+			const QList<QWidget*> children = box->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
+			for (QWidget* child : children)
+			{
+				if (!child->testAttribute(Qt::WA_SetFont) && !qobject_cast<QGroupBox*>(child))
+				{
+					child->setProperty("shellPlain", true);
+				}
+			}
+		}
+	}
+
 	//! Watches every dialog of the application
 	class Tidier : public QObject
 	{
@@ -288,6 +316,161 @@ bool ccShellDialogs::IsSkipped(const QDialog* dialog)
 	return LeftAlone().contains(QString::fromLatin1(dialog->metaObject()->className()));
 }
 
+namespace
+{
+	//! Whether a widget is a field whose width is evened out
+	bool IsField(const QWidget* widget)
+	{
+		return widget && (qobject_cast<const QAbstractSpinBox*>(widget) || qobject_cast<const QComboBox*>(widget) || qobject_cast<const QLineEdit*>(widget))
+		       && !(widget->parentWidget() && (qobject_cast<const QAbstractSpinBox*>(widget->parentWidget()) || qobject_cast<const QComboBox*>(widget->parentWidget())));
+	}
+
+	//! The field at the right end of a row (a widget, or a horizontal layout of widgets)
+	QWidget* LastField(QLayoutItem* item)
+	{
+		if (!item)
+		{
+			return nullptr;
+		}
+		if (QWidget* widget = item->widget())
+		{
+			return IsField(widget) ? widget : nullptr;
+		}
+		if (QBoxLayout* row = qobject_cast<QBoxLayout*>(item->layout()); row && row->direction() == QBoxLayout::LeftToRight)
+		{
+			for (int i = row->count() - 1; i >= 0; --i)
+			{
+				if (row->itemAt(i)->spacerItem())
+				{
+					continue;
+				}
+				return LastField(row->itemAt(i));
+			}
+		}
+		return nullptr;
+	}
+
+	void SameWidth(const QList<QWidget*>& fields)
+	{
+		if (fields.size() < 2)
+		{
+			return;
+		}
+		int width = 0;
+		for (const QWidget* field : fields)
+		{
+			width = qMax(width, qMax(field->sizeHint().width(), field->minimumWidth()));
+		}
+		for (QWidget* field : fields)
+		{
+			if (field->maximumWidth() >= width)
+			{
+				field->setMinimumWidth(width);
+			}
+		}
+	}
+
+	void EqualiseLayout(QLayout* layout)
+	{
+		if (!layout)
+		{
+			return;
+		}
+		if (QGridLayout* grid = qobject_cast<QGridLayout*>(layout))
+		{
+			for (int column = 0; column < grid->columnCount(); ++column)
+			{
+				QList<QWidget*> fields;
+				for (int row = 0; row < grid->rowCount(); ++row)
+				{
+					QLayoutItem* item = grid->itemAtPosition(row, column);
+					// (a cell that spans several columns is not part of this column)
+					if (item && item->widget() && IsField(item->widget()) && !fields.contains(item->widget()))
+					{
+						int r = 0, c = 0, rowSpan = 1, columnSpan = 1;
+						grid->getItemPosition(grid->indexOf(item->widget()), &r, &c, &rowSpan, &columnSpan);
+						if (columnSpan == 1)
+						{
+							fields.append(item->widget());
+						}
+					}
+				}
+				SameWidth(fields);
+			}
+		}
+		else if (QFormLayout* form = qobject_cast<QFormLayout*>(layout))
+		{
+			QList<QWidget*> fields;
+			for (int row = 0; row < form->rowCount(); ++row)
+			{
+				if (QWidget* field = LastField(form->itemAt(row, QFormLayout::FieldRole)))
+				{
+					fields.append(field);
+				}
+			}
+			SameWidth(fields);
+		}
+		else if (QBoxLayout* box = qobject_cast<QBoxLayout*>(layout); box && box->direction() == QBoxLayout::TopToBottom)
+		{
+			QList<QWidget*> fields;
+			for (int i = 0; i < box->count(); ++i)
+			{
+				if (QWidget* field = LastField(box->itemAt(i)))
+				{
+					fields.append(field);
+				}
+			}
+			SameWidth(fields);
+		}
+		// nested layouts and containers
+		for (int i = 0; i < layout->count(); ++i)
+		{
+			QLayoutItem* item = layout->itemAt(i);
+			if (item->layout())
+			{
+				EqualiseLayout(item->layout());
+			}
+			else if (QWidget* widget = item->widget())
+			{
+				ccShellDialogs::EqualiseFields(widget);
+			}
+		}
+	}
+} // namespace
+
+void ccShellDialogs::EqualiseFields(QWidget* container)
+{
+	if (!container || qobject_cast<QAbstractItemView*>(container) || IsField(container))
+	{
+		return;
+	}
+	if (QTabWidget* tabs = qobject_cast<QTabWidget*>(container))
+	{
+		for (int i = 0; i < tabs->count(); ++i)
+		{
+			EqualiseFields(tabs->widget(i));
+		}
+		return;
+	}
+	if (QStackedWidget* stack = qobject_cast<QStackedWidget*>(container))
+	{
+		for (int i = 0; i < stack->count(); ++i)
+		{
+			EqualiseFields(stack->widget(i));
+		}
+		return;
+	}
+	if (QAbstractScrollArea* area = qobject_cast<QAbstractScrollArea*>(container))
+	{
+		if (QScrollArea* scroll = qobject_cast<QScrollArea*>(area))
+		{
+			EqualiseFields(scroll->widget());
+		}
+		return;
+	}
+	EqualiseLayout(container->layout());
+}
+
 bool ccShellDialogs::Tidy(QDialog* dialog)
 {
 	if (!dialog || !dialog->isWindow() || dialog->property(c_tidy).toBool() || IsSkipped(dialog))
@@ -324,6 +507,22 @@ bool ccShellDialogs::Tidy(QDialog* dialog)
 	layout->setSpacing(c_rowSpacing);
 	RefreshHeader(dialog);
 	title->show();
+
+	StyleSections(dialog);
+	// sections instead of boxes: the style sheet drops the frames (rules on [shellTidy="true"]);
+	// the property was set after the widgets were created, so have the style sheet look again
+	const QList<QWidget*> restyle = dialog->findChildren<QWidget*>();
+	dialog->style()->unpolish(dialog);
+	dialog->style()->polish(dialog);
+	for (QWidget* widget : restyle)
+	{
+		if (qobject_cast<QGroupBox*>(widget) || widget->property("shellPlain").toBool())
+		{
+			widget->style()->unpolish(widget);
+			widget->style()->polish(widget);
+		}
+	}
+	EqualiseFields(dialog);
 
 	// a rule above the bottom button row
 	int index = -1;

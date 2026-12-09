@@ -17,6 +17,7 @@
 #define CC_SHELL_DIALOGS_HEADER
 
 class QDialog;
+class QWidget;
 class ccShell;
 
 //! The new shell's dialog tidy-up
@@ -32,6 +33,10 @@ namespace ccShellDialogs
 
 	//! Tidies a dialog now; false if it is skipped, not top-level, has no layout, or is already done
 	bool Tidy(QDialog* dialog);
+
+	//! Gives the fields (number boxes, drop-downs, text fields) of each column of a container the same width
+	/** Their right edges then line up. Item views (tables, lists) are left alone. **/
+	void EqualiseFields(QWidget* container);
 
 	//! Whether a dialog is left alone (Qt's standard dialogs, tool panels over the 3D view, interactive tools)
 	bool IsSkipped(const QDialog* dialog);

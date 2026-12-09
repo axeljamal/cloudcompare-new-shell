@@ -34,7 +34,7 @@ while IFS='|' read -r name action count input tab accept; do
 	  [ -n "$action" ] && export CC_SHELL_SHOT_ACTION="$action"
 	  [ -n "$tab" ] && export CC_SHELL_SHOT_DIALOG_TAB="$tab"
 	  [ -n "$accept" ] && export CC_SHELL_SHOT_ACCEPT=1 CC_SHELL_SHOT_DELAY=6000
-	  CC_SHELL_SHOT="$OUT/$name.png" "$BIN" $files >/dev/null 2>&1 ) &
+	  CC_SHELL_SHOT="$OUT/$name.png" exec "$BIN" $files >/dev/null 2>&1 ) &
 	pid=$!
 	# bring it to the front: an inactive window is drawn differently (focus ring, default button), so pictures would not be repeatable
 	( for wait in 1.5 1.5 2 2; do sleep $wait; osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $pid) to true" >/dev/null 2>&1; done ) &

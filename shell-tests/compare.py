@@ -137,6 +137,8 @@ def compare(ref_name, new_name):
                 problems['tidy'].append(f'"{a["step"]}" {x["class"]}: {"not tidied" if want else "tidied, but should be left alone"}')
             elif want and y.get('titles') != 1:
                 problems['tidy'].append(f'"{a["step"]}" {x["class"]}: {y.get("titles")} headings instead of 1')
+            if want and y.get('boxes'):
+                problems['tidy'].append(f'"{a["step"]}" {x["class"]}: {y["boxes"]} section(s) still drawn as a box')
             if want and y.get('tabsCut'):
                 problems['tidy'].append(f'"{a["step"]}" {x["class"]}: not all tabs fit')
             if y.get('clipped') and not x.get('clipped'):

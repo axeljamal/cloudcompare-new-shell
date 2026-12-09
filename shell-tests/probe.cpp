@@ -22,6 +22,8 @@
 #include <QAbstractButton>
 #include <QAbstractScrollArea>
 #include <QAbstractSlider>
+#include <QGroupBox>
+#include <QImage>
 #include <QShowEvent>
 #include <QTabBar>
 #include <QLabel>
@@ -377,6 +379,24 @@ namespace
 				tabsCut = tabsCut || (bar->isVisibleTo(dialog) && bar->sizeHint().width() > bar->parentWidget()->width());
 			}
 			out["tabsCut"] = tabsCut;
+			// group boxes that still draw a frame (the tidy-up turns them into plain sections):
+			// the box is painted without its children, and its bottom edge compared with its inside
+			int boxes = 0;
+			for (QGroupBox* box : dialog->findChildren<QGroupBox*>())
+			{
+				if (!box->isVisibleTo(dialog) || box->width() < 8 || box->height() < 12)
+				{
+					continue;
+				}
+				QImage image(box->size(), QImage::Format_ARGB32_Premultiplied);
+				image.fill(Qt::transparent);
+				box->render(&image, QPoint(), QRegion(), QWidget::DrawWindowBackground);
+				if (image.pixel(box->width() / 2, box->height() - 1) != image.pixel(box->width() / 2, box->height() - 5))
+				{
+					++boxes;
+				}
+			}
+			out["boxes"] = boxes;
 			return out;
 		}
 

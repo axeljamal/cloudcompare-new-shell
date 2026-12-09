@@ -772,6 +772,14 @@ void ccShell::RunShotAid(QMainWindow* window)
 				}
 			}
 		}
+		if (shell && qEnvironmentVariableIsSet("CC_SHELL_SHOT_FLIP"))
+		{
+			// (test: switch to the other theme while a dialog is open, 2 s before the picture)
+			QTimer::singleShot(qMax(500, (delay > 0 ? delay : 3500) - 2000), shell, [shell]()
+			                   {
+				                   qputenv("CC_SHELL_THEME", shell->m_dark ? "light" : "dark");
+				                   shell->applyTheme(); });
+		}
 		if (shell && qEnvironmentVariableIsSet("CC_SHELL_SHOT_PALETTE"))
 		{
 			QTimer::singleShot(1500, shell, [shell]()
@@ -971,6 +979,8 @@ void ccShell::applyTheme()
 		if (file.open(QFile::ReadOnly | QFile::Text))
 		{
 			QString sheet = QString::fromUtf8(file.readAll());
+			// (the application's own text size, for content that sits inside a restyled heading)
+			sheet.replace(QLatin1String("@bodyfont"), QStringLiteral("%1pt").arg(QApplication::font().pointSizeF()));
 			for (const Token& token : c_tokens)
 			{
 				sheet.replace(QLatin1Char('@') + QLatin1String(token.name), m_colors.value(token.name).toString());
