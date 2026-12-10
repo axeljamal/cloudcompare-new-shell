@@ -22,6 +22,12 @@
 #include "ccShellDialogs.h"
 #include "ccShellIcons.h"
 #include "mainwindow.h"
+#include "ccShellBin.h"
+#include "ccShellColour.h"
+#include "ccShellDock.h"
+#include "ccShellReasons.h"
+#include "ccShellStatus.h"
+#include "ccShellTools.h"
 
 // qCC_glWindow
 #include <ccGuiParameters.h>
@@ -32,6 +38,9 @@
 
 // Qt
 #include <QAction>
+#include <ccProgressDialog.h>
+
+#include <QActionGroup>
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCursor>
@@ -356,6 +365,8 @@ QVariant ccShellCommandModel::data(const QModelIndex& index, int role) const
 		return entry.action && entry.action->isCheckable() && entry.action->isChecked();
 	case GroupRole:
 		return entry.group;
+	case ReasonRole:
+		return ccShellReasons::Why(entry.action);
 	default:
 		return {};
 	}
@@ -363,7 +374,7 @@ QVariant ccShellCommandModel::data(const QModelIndex& index, int role) const
 
 QHash<int, QByteArray> ccShellCommandModel::roleNames() const
 {
-	return {{TitleRole, "title"}, {PathRole, "path"}, {ShortcutRole, "shortcut"}, {EnabledRole, "usable"}, {CheckedRole, "ticked"}, {GroupRole, "group"}};
+	return {{TitleRole, "title"}, {PathRole, "path"}, {ShortcutRole, "shortcut"}, {EnabledRole, "usable"}, {CheckedRole, "ticked"}, {GroupRole, "group"}, {ReasonRole, "reason"}};
 }
 
 void ccShellCommandModel::setQuery(const QString& query)
@@ -579,7 +590,7 @@ void ccShellCommandModel::setLive(bool live)
 		        {
 			        if (!m_visible.isEmpty())
 			        {
-				        Q_EMIT dataChanged(index(0), index(static_cast<int>(m_visible.size()) - 1), {EnabledRole, CheckedRole});
+				        Q_EMIT dataChanged(index(0), index(static_cast<int>(m_visible.size()) - 1), {EnabledRole, CheckedRole, ReasonRole});
 			        } });
 	}
 	if (m_liveTimer)
@@ -712,6 +723,13 @@ void ccShell::RunShotAid(QMainWindow* window)
 	if (!shot.isEmpty())
 	{
 		const int delay = qEnvironmentVariableIntValue("CC_SHELL_SHOT_DELAY");
+		// (CC_SHELL_SHOT_SIZE=<width>x<height>: the size of the main window, to test narrow layouts)
+		const QStringList wanted = qEnvironmentVariable("CC_SHELL_SHOT_SIZE").split('x');
+		if (wanted.size() == 2 && wanted[0].toInt() > 0 && wanted[1].toInt() > 0)
+		{
+			window->showNormal();
+			window->resize(wanted[0].toInt(), wanted[1].toInt());
+		}
 		const int tab = qEnvironmentVariableIntValue("CC_SHELL_SHOT_TAB");
 		if (tab > 0 && shell)
 		{
@@ -722,6 +740,98 @@ void ccShell::RunShotAid(QMainWindow* window)
 				                   {
 					                   segments[tab]->click();
 				                   } });
+		}
+		// (test: CC_SHELL_SHOT_CLICK=<text>,<text> clicks the shell's own buttons with these texts, in order, after the selection)
+		if (shell && qEnvironmentVariableIsSet("CC_SHELL_SHOT_CLICK"))
+		{
+			QTimer::singleShot(2500, window, [window]()
+			                   {
+				                   for (const QString& text : qEnvironmentVariable("CC_SHELL_SHOT_CLICK").split(','))
+				                   {
+					                   for (QToolButton* button : window->findChildren<QToolButton*>())
+					                   {
+						                   if (button->text() == text && button->objectName().startsWith("shell"))
+						                   {
+							                   fprintf(stderr, "CLICK %s enabled=%d\n", qPrintable(text), button->isEnabled() ? 1 : 0);
+							                   button->click();
+							                   QCoreApplication::processEvents();
+							                   break;
+						                   }
+					                   }
+				                   } });
+		}
+		// (test: CC_SHELL_JOB_TEST shows a progress window for two seconds, as a slow command would)
+		if (shell && qEnvironmentVariableIsSet("CC_SHELL_JOB_TEST"))
+		{
+			QTimer::singleShot(2500, window, [window]()
+			                   {
+				                   ccProgressDialog* job = new ccProgressDialog(true, window);
+				                   job->setMethodTitle(QStringLiteral("Test job"));
+				                   job->setInfo(QStringLiteral("Counting to one hundred"));
+				                   job->start();
+				                   for (int step = 1; step <= 20; ++step)
+				                   {
+					                   QTimer::singleShot(step * 200, job, [job, step]()
+					                                      {
+						                                      job->update(step * 5.0f);
+						                                      if (step == 20)
+						                                      {
+							                                      job->stop();
+							                                      job->deleteLater();
+						                                      } });
+				                   } });
+		}
+		// (test: CC_SHELL_BIN_TEST deletes and puts back the first loaded entity, and prints what the Scene list and the bin hold)
+		if (shell && qEnvironmentVariableIsSet("CC_SHELL_BIN_TEST"))
+		{
+			QTimer::singleShot(2500, window, [window]()
+			                   {
+				                   QTreeView* tree = MainWindow::TheInstance()->findChild<QTreeView*>("dbTreeView");
+				                   QAction*   del  = window->findChild<QAction*>("actionDelete");
+				                   QAction*   back = window->findChild<QAction*>("actionShellBinPutBack");
+				                   QToolButton* bin = window->findChild<QToolButton*>("shellStatusBin");
+				                   if (!tree || !del || !back || !bin)
+				                   {
+					                   fprintf(stderr, "BINTEST: parts missing\n");
+					                   return;
+				                   }
+				                   const auto report = [tree, bin, back](const char* step)
+				                   {
+					                   const QModelIndex first = tree->model()->index(0, 0);
+					                   fprintf(stderr, "BINTEST %s: top=%d under-first=%d first='%s' bin-shown=%d bin='%s' put-back-enabled=%d\n", step, tree->model()->rowCount(), first.isValid() ? tree->model()->rowCount(first) : -1, qPrintable(first.data().toString()), bin->isVisibleTo(bin->window()) ? 1 : 0, qPrintable(bin->text()), back->isEnabled() ? 1 : 0);
+				                   };
+				                   const auto remove = [tree, del](bool child)
+				                   {
+					                   const QModelIndex file = tree->model()->index(0, 0);
+					                   tree->selectionModel()->select(child ? tree->model()->index(0, 0, file) : file, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+					                   QCoreApplication::processEvents();
+					                   // (the classic "Are you sure?" question: answer Yes)
+					                   QTimer::singleShot(300, qApp, []()
+					                                      {
+						                                      if (QMessageBox* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
+						                                      {
+							                                      box->button(QMessageBox::Yes)->click();
+						                                      } });
+					                   del->trigger();
+					                   QCoreApplication::processEvents();
+				                   };
+				                   report("start");
+				                   remove(true);
+				                   report("cloud deleted");
+				                   back->trigger();
+				                   report("cloud put back");
+				                   remove(true);
+				                   remove(false);
+				                   report("cloud then its file deleted");
+				                   if (bin->menu() && bin->menu()->actions().size() > 1)
+				                   {
+					                   bin->menu()->actions()[1]->trigger(); // (the older deletion: the cloud, whose parent is in the bin)
+				                   }
+				                   report("cloud put back without its file");
+				                   back->trigger();
+				                   report("file put back");
+				                   remove(false);
+				                   report("deleted again, left in the bin"); });
 		}
 		// (CC_SHELL_SHOT_SELECT selects the first loaded entity, CC_SHELL_SHOT_ACTION then runs a command by name)
 		if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_SELECT"))
@@ -803,10 +913,36 @@ void ccShell::RunShotAid(QMainWindow* window)
 				                   qputenv("CC_SHELL_THEME", shell->m_dark ? "light" : "dark");
 				                   shell->applyTheme(); });
 		}
+		if (shell && qEnvironmentVariableIsSet("CC_SHELL_SHOT_KEYS"))
+		{
+			// (test: open the list of keys of the tool panel on screen, 1.5 s before the picture)
+			QTimer::singleShot(qMax(500, (delay > 0 ? delay : 3500) - 500), window, []()
+			                   {
+				                   for (QWidget* top : QApplication::topLevelWidgets())
+				                   {
+					                   QToolButton* keys = top->isVisible() ? top->findChild<QToolButton*>("shellToolKeys") : nullptr;
+					                   if (keys)
+					                   {
+						                   keys->click();
+						                   break;
+					                   }
+				                   } });
+		}
 		if (shell && qEnvironmentVariableIsSet("CC_SHELL_SHOT_PALETTE"))
 		{
+			// (test: a value other than 1 is typed as the search words)
 			QTimer::singleShot(1500, shell, [shell]()
-			                   { shell->openPalette(); });
+			                   {
+				                   shell->openPalette();
+				                   const QString words = qEnvironmentVariable("CC_SHELL_SHOT_PALETTE");
+				                   if (words != QLatin1String("1") && QApplication::focusObject())
+				                   {
+					                   for (const QChar c : words)
+					                   {
+						                   QKeyEvent press(QEvent::KeyPress, 0, Qt::NoModifier, QString(c));
+						                   QApplication::sendEvent(QApplication::focusObject(), &press);
+					                   }
+				                   } });
 		}
 		QTimer::singleShot(delay > 0 ? delay : 3500, window, [window, shot]()
 		                   {
@@ -871,6 +1007,23 @@ void ccShell::RunShotAid(QMainWindow* window)
 				                                    }
 				                                    QTimer::singleShot(1500, target, [target, shot]()
 				                                                       {
+					                                                       // (CC_SHELL_SHOT_WINDOW: the main window, with the tool panels drawn where they float)
+					                                                       if (qEnvironmentVariableIsSet("CC_SHELL_SHOT_WINDOW"))
+					                                                       {
+					                                                       	QWidget* main  = MainWindow::TheInstance();
+					                                                       	QPixmap  whole = main->grab();
+					                                                       	QPainter painter(&whole);
+					                                                       	for (QWidget* top : QApplication::topLevelWidgets())
+					                                                       	{
+					                                                       		if (top != main && top->isVisible() && (top->inherits("ccOverlayDialog") || top->objectName() == QLatin1String("shellToolKeysPopup")))
+					                                                       		{
+					                                                       			painter.drawPixmap(main->mapFromGlobal(top->pos()), top->grab());
+					                                                       		}
+					                                                       	}
+					                                                       	painter.end();
+					                                                       	whole.save(shot);
+					                                                       	std::_Exit(0);
+					                                                       }
 					                                                       target->grab().save(shot);
 					                                                       std::_Exit(0); /* (skips the "quit?" prompt) */ }); });
 			                   poll->start(100); });
@@ -898,6 +1051,9 @@ ccShell::ccShell(QMainWindow* window)
 	applyTheme();
 	connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &ccShell::applyTheme);
 	ccShellDialogs::Install(this); // (dialogs are tidied as they open)
+	ccShellStatus::Install(m_window); // (keys of the tool in use, what is selected)
+	ccShellBin::Install(m_window);    // (Delete moves items to a bin; Edit > Put back the last deleted item)
+	ccShellDock::Install(m_window);   // (parameter dialogs open at the right edge, progress windows as a job card)
 
 	// command search
 	{
@@ -913,10 +1069,48 @@ ccShell::ccShell(QMainWindow* window)
 		}
 	}
 
+	// theme choice: follow the system, or always light / dark
+	if (QMenu* display = m_window->findChild<QMenu*>("menuDisplay"))
+	{
+		QMenu* menu = new QMenu(tr("Theme"), display);
+		menu->setObjectName("menuShellTheme");
+		QActionGroup* group = new QActionGroup(menu);
+		QSettings     settings;
+		settings.beginGroup(c_settingsGroup);
+		const QString current = settings.value("theme", "system").toString();
+		const struct
+		{
+			const char* key;
+			const char* objectName;
+			QString     text;
+		} choices[] = {
+		    {"system", "actionShellThemeSystem", tr("Follow the system")},
+		    {"light", "actionShellThemeLight", tr("Light")},
+		    {"dark", "actionShellThemeDark", tr("Dark")},
+		};
+		for (const auto& choice : choices)
+		{
+			QAction* action = menu->addAction(choice.text);
+			action->setObjectName(choice.objectName);
+			action->setCheckable(true);
+			action->setChecked(current == QLatin1String(choice.key));
+			group->addAction(action);
+			const QString key = QString::fromLatin1(choice.key);
+			connect(action, &QAction::triggered, this, [this, key]()
+			        {
+				        QSettings settings;
+				        settings.beginGroup(c_settingsGroup);
+				        settings.setValue("theme", key);
+				        applyTheme(); });
+		}
+		display->addMenu(menu);
+	}
+
 	if (m_mdi)
 	{
 		buildOverlays();
 		m_mdi->installEventFilter(this);
+		connect(ccShellTools::Notifier(), &ccShellToolsNotifier::panelsChanged, this, &ccShell::layoutOverlays);
 
 		// 3D views without the MDI title bar (the Display > 3D views commands still tile, cascade and close them)
 		const auto frameless = [this]()
@@ -954,7 +1148,18 @@ void ccShell::applyTheme()
 	}
 	else
 	{
-		m_dark = (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark);
+		// the user's choice (Display > Theme); "system" follows the OS
+		QSettings settings;
+		settings.beginGroup(c_settingsGroup);
+		const QString choice = settings.value("theme", "system").toString();
+		if (choice == QLatin1String("dark") || choice == QLatin1String("light"))
+		{
+			m_dark = (choice == QLatin1String("dark"));
+		}
+		else
+		{
+			m_dark = (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark);
+		}
 	}
 
 	m_colors.clear();
@@ -1113,6 +1318,41 @@ void ccShell::buildCards()
 		QLabel* title = new QLabel(item.title, card);
 		title->setObjectName("shellCardTitle");
 		layout->addWidget(title);
+
+		// Properties: the scalar field commands of the classic tool bar (hidden in the shell), as a row of small buttons
+		if (QLatin1String(item.dockName) == QLatin1String("DockableProperties"))
+		{
+			if (QToolBar* classicBar = m_window->findChild<QToolBar*>("toolBarSFTools"))
+			{
+				QWidget* bar = new QWidget(card);
+				bar->setObjectName("shellSfBar");
+				QHBoxLayout* row = new QHBoxLayout(bar);
+				row->setContentsMargins(10, 0, 10, 4);
+				row->setSpacing(2);
+				QLabel* caption = new QLabel(tr("Scalar field"), bar);
+				caption->setObjectName("shellSfBarCaption");
+				row->addWidget(caption);
+				row->addSpacing(6);
+				for (QAction* action : classicBar->actions())
+				{
+					if (action->isSeparator())
+					{
+						continue;
+					}
+					QToolButton* button = new QToolButton(bar);
+					button->setDefaultAction(action);
+					button->setAutoRaise(true);
+					button->setIconSize(QSize(18, 18));
+					button->setFixedSize(28, 28);
+					button->setFocusPolicy(Qt::TabFocus);
+					row->addWidget(button);
+				}
+				row->addStretch(1);
+				layout->addWidget(bar);
+			}
+			// how the selection is coloured, and a line of text while nothing is selected
+			layout->addWidget(ccShellColour::Create(card));
+		}
 
 		dock->setWidget(card); // (the former content is hidden, not deleted)
 		layout->addWidget(content);
@@ -1298,7 +1538,29 @@ void ccShell::layoutOverlays()
 
 	const QSize area = m_mdi->size();
 
-	m_viewBar->move(std::max(0, (area.width() - m_viewBar->width()) / 2), 40); // (below the 3D view's top message line)
+	// view chips: top centre, below the 3D view's top message line; they keep clear of a tool panel
+	// (centred in the room left of it when they fit there, below it otherwise)
+	int chipsX = std::max(0, (area.width() - m_viewBar->width()) / 2);
+	int chipsY = 40;
+	for (QWidget* panel : ccShellTools::VisiblePanels())
+	{
+		const QRect box(m_mdi->mapFromGlobal(panel->mapToGlobal(QPoint(0, 0))), panel->size());
+		const QRect chips(chipsX, chipsY, m_viewBar->width(), m_viewBar->height());
+		if (!box.adjusted(-8, -8, 8, 8).intersects(chips))
+		{
+			continue;
+		}
+		const int room = box.left() - 8;
+		if (room >= m_viewBar->width() + 16)
+		{
+			chipsX = std::max(8, (room - m_viewBar->width()) / 2);
+		}
+		else
+		{
+			chipsY = box.bottom() + 8;
+		}
+	}
+	m_viewBar->move(chipsX, chipsY);
 	// (the 3D view draws its scale bar and axes in the bottom-right corner: keep clear of them)
 	const int toolbarX = std::min((area.width() - m_toolbar->width()) / 2, area.width() - m_toolbar->width() - 300);
 	m_toolbar->move(std::max(12, toolbarX), std::max(0, area.height() - m_toolbar->height() - 16));
@@ -1403,7 +1665,9 @@ bool ccShell::eventFilter(QObject* watched, QEvent* event)
 	}
 	else if (event->type() == QEvent::FocusOut && watched == m_palette)
 	{
-		closePalette();
+		// (test: a picture run is rarely the front application, and would lose the palette at once)
+		if (!qEnvironmentVariableIsSet("CC_SHELL_SHOT_PALETTE"))
+			closePalette();
 	}
 	return QObject::eventFilter(watched, event);
 }

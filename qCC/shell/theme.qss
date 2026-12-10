@@ -162,3 +162,51 @@ QDialog[shellTidy="true"] QGroupBox { border: none; margin-top: 22px; padding: 0
 QDialog[shellTidy="true"] QGroupBox > QWidget[shellPlain="true"] { font-size: @bodyfont; font-weight: 400; }
 QDialog[shellTidy="true"] QGroupBox::title { subcontrol-origin: margin; left: 0px; padding: 0px; color: @muted; }
 QDialog[shellTidy="true"] QGroupBox QGroupBox { margin-left: 12px; }
+
+/* Properties: the scalar field commands, a row of small buttons under the card's title */
+QLabel#shellSfBarCaption { color: @muted; font-size: 12px; font-weight: 600; }
+QWidget#shellSfBar QToolButton { border: 2px solid transparent; border-radius: 6px; padding: 1px; background: transparent; }
+QWidget#shellSfBar QToolButton:hover { background: @field; }
+QWidget#shellSfBar QToolButton:pressed { background: @sel; }
+QWidget#shellSfBar QToolButton:focus { border-color: @focus; }
+
+/* Tool panels over the 3D view (segment, translate/rotate, cross section, point picking...), dressed by ccShellTools:
+   a card with a heading; sections without boxes; no accent on the button Qt happens to make the default */
+QLabel#shellToolTitle { color: @text; font-size: 13px; font-weight: 600; }
+QToolButton#shellToolKeys {
+	color: @muted; background: transparent; border: 1px solid @edge; border-radius: 6px; padding: 1px 8px; font-size: 11px;
+}
+QToolButton#shellToolKeys:hover { color: @text; background: @field; }
+QToolButton#shellToolKeys:focus { border: 2px solid @focus; padding: 0px 7px; }
+QDialog[shellTool="true"] QPushButton:default { background: @panel; color: @text; border-color: @edge; }
+QDialog[shellTool="true"] QPushButton:default:hover { background: @field; }
+QDialog[shellTool="true"] QPushButton:default:focus { border: 2px solid @focus; }
+QDialog[shellTool="true"] QGroupBox { border: none; margin-top: 20px; padding: 0px; font-size: 12px; font-weight: 600; }
+QDialog[shellTool="true"] QGroupBox::title { subcontrol-origin: margin; left: 0px; padding: 0px; color: @muted; }
+QFrame#shellToolKeysPopup { border: none; }
+QLabel#shellToolKeysHeading { color: @muted; font-size: 12px; font-weight: 600; padding-bottom: 2px; }
+QLabel#shellKeyCap {
+	color: @text; background: @field; border: 1px solid @edge; border-radius: 5px; padding: 1px 6px; min-width: 14px; font-size: 11px;
+}
+
+/* Status strip (ccShellStatus): the keys of the tool in use on the left, the selection on the right */
+QLabel#shellStatusKeys { color: @muted; padding-left: 10px; }
+QWidget#shellStatusSelection QLabel { color: @muted; }
+QLabel#shellStatusName { color: @text; font-weight: 600; }
+QLabel#shellStatusShift { color: @text; border: 1px solid @edge; border-radius: 6px; padding: 0px 6px; }
+
+/* status strip: the bin (shows while it holds deleted items) */
+QToolButton#shellStatusBin { color: @text; border: 1px solid @edge; border-radius: 6px; padding: 0px 8px; margin-right: 6px; }
+QToolButton#shellStatusBin:hover { background: @field; }
+QToolButton#shellStatusBin::menu-indicator { image: none; }
+
+/* Properties card: the "Colour by" row and the line shown while nothing is selected */
+QToolButton#shellColourChip, QToolButton#shellColourFit { color: @text; background: transparent; border: 1px solid @line; border-radius: 7px; padding: 2px 9px; font-size: 12px; }
+QToolButton#shellColourChip:hover, QToolButton#shellColourFit:hover { background: @field; }
+QToolButton#shellColourChip:checked { background: @sel; border-color: @edge; }
+QToolButton#shellColourChip:disabled, QToolButton#shellColourFit:disabled { color: @muted; border-color: transparent; }
+QToolButton#shellColourChip:focus, QToolButton#shellColourFit:focus { border: 2px solid @focus; padding: 1px 8px; }
+QLabel#shellPropsEmpty { color: @muted; font-size: 13px; padding: 6px 14px 10px 14px; }
+
+/* status strip: what the last job was and how long it took */
+QLabel#shellStatusJob { color: @muted; padding-right: 10px; }

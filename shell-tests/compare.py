@@ -25,6 +25,11 @@ runs = {n: json.load(open(os.path.join(out, n + '.json'))) for n in ('original',
 ALLOWED_EXTRA = {
     'actionShellClassicInterface': 'new: switch back to the classic interface',
     'actionShellSearch': 'new: the command search',
+    'actionShellThemeSystem': 'new: theme choice (follow the system)',
+    'actionShellThemeLight': 'new: theme choice (always light)',
+    'actionShellThemeDark': 'new: theme choice (always dark)',
+    'actionShellBinPutBack': 'new: puts the last deleted item back (Delete moves items to a bin in the new shell)',
+    'actionShellBinEmpty': 'new: deletes the items in the bin for good',
     # plugins this fork builds and the original build does not
     'Plugins > AutoSeg': 'new plugin: qMasonry, automatic stone segmentation',
     'Plugins > ManualSeg': 'new plugin: qMasonry, manual stone segmentation',

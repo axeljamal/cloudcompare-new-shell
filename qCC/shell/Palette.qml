@@ -98,13 +98,16 @@ Item {
             required property string shortcut
             required property bool usable
             required property bool ticked
+            required property string reason
+
+            // a greyed-out command says what it needs, in place of where it lives
+            readonly property bool explains: !usable && reason.length > 0
 
             width: list.width
             height: 44
-            opacity: usable ? 1 : 0.45
 
             Accessible.role: Accessible.ListItem
-            Accessible.name: title + ", " + path
+            Accessible.name: title + ", " + (explains ? qsTr("not available") + ": " + reason : path)
 
             Rectangle {
                 anchors.fill: parent
@@ -118,6 +121,7 @@ Item {
                 elide: Text.ElideRight
                 text: rowItem.title + (rowItem.ticked ? "  ✓" : "")
                 color: shell.colors.text
+                opacity: rowItem.usable ? 1 : 0.45
                 font.pixelSize: 13
                 renderType: Text.NativeRendering
             }
@@ -126,8 +130,9 @@ Item {
                 y: 24
                 width: parent.width - 130
                 elide: Text.ElideRight
-                text: rowItem.path
+                text: rowItem.explains ? rowItem.reason : rowItem.path
                 color: shell.colors.muted
+                opacity: rowItem.usable || rowItem.explains ? 1 : 0.45
                 font.pixelSize: 11
                 renderType: Text.NativeRendering
             }
@@ -137,6 +142,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: rowItem.shortcut
                 color: shell.colors.muted
+                opacity: rowItem.usable ? 1 : 0.45
                 font.pixelSize: 12
                 renderType: Text.NativeRendering
             }

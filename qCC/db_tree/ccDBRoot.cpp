@@ -18,6 +18,7 @@
 #include "ccDBRoot.h"
 
 #include "ccShell.h"
+#include "ccShellBin.h"
 #include "ccShellIcons.h"
 
 // Local
@@ -644,6 +645,12 @@ void ccDBRoot::deleteSelectedEntities()
 			{
 				object->getParent()->setVisible(true);
 			}
+		}
+
+		// new shell: the item goes to the bin (it can be put back) in place of being deleted
+		if (ccShellBin::Take(object))
+		{
+			continue;
 		}
 
 		ccHObject* parent   = object->getParent();

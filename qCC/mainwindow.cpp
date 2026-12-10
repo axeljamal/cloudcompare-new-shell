@@ -17,6 +17,7 @@
 
 #include "mainwindow.h"
 #include "ccShell.h"
+#include "ccShellTools.h"
 
 // Local
 #include "ccAboutDialog.h"
@@ -6973,6 +6974,8 @@ void MainWindow::registerOverlayDialog(ccOverlayDialog* dlg, Qt::Corner pos)
 	// otherwise we add it to DB
 	m_mdiDialogs.emplace_back(dlg, pos);
 
+	ccShellTools::Dress(dlg); // (new shell only: card look, heading, list of keys)
+
 	// automatically update the dialog placement when its shown
 	connect(dlg, &ccOverlayDialog::shown, this, [=]()
 	        {
@@ -7060,9 +7063,9 @@ void MainWindow::repositionOverlayDialog(ccMDIDialogs& mdiDlg)
 	if (!mdiDlg.dialog || !mdiDlg.dialog->isVisible() || !m_mdiArea)
 		return;
 
-	int              dx     = 0;
-	int              dy     = 0;
-	static const int margin = 5;
+	int       dx     = 0;
+	int       dy     = 0;
+	const int margin = ccShell::Enabled() ? 12 : 5; // (new shell: the same margin as its other floating parts)
 	switch (mdiDlg.position)
 	{
 	case Qt::TopLeftCorner:
@@ -7071,7 +7074,7 @@ void MainWindow::repositionOverlayDialog(ccMDIDialogs& mdiDlg)
 		break;
 	case Qt::TopRightCorner:
 		dx = std::max(margin, m_mdiArea->width() - mdiDlg.dialog->width() - margin);
-		dy = margin;
+		dy = ccShell::Enabled() ? 44 : margin; // (new shell: below the two lines of instructions the 3D view writes at its top)
 		break;
 	case Qt::BottomLeftCorner:
 		dx = margin;

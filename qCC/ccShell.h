@@ -75,7 +75,8 @@ class ccShellCommandModel : public QAbstractListModel
 		ShortcutRole,
 		EnabledRole,
 		CheckedRole,
-		GroupRole
+		GroupRole,
+		ReasonRole //!< why the command is greyed out (may be empty)
 	};
 
 	ccShellCommandModel(QMainWindow* window, QObject* parent);
