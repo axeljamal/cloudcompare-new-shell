@@ -42,6 +42,10 @@ ADDED_PLUGIN_FILES = ('libQAUTO_SEG_PLUGIN', 'libQMANUAL_SEG_PLUGIN', 'libQJSON_
 ALLOWED_CHANGE = {
     ('actionConsole', 'checked'): 'the console starts folded into one line in the new shell',
 }
+# the standard views live on the classic View tool bar, which the shell hides; the shell lists
+# all eight under Display > Standard views (the view chips offer only four, and drawn in QML)
+for _view in ('Top', 'Bottom', 'Front', 'Back', 'Left', 'Right', 'Iso1', 'Iso2'):
+    ALLOWED_CHANGE[('actionSetView' + _view, 'path')] = 'listed under Display > Standard views in the new shell'
 # commands whose state depends on the machine, not on the build
 ENVIRONMENT = {
     'actionPasteCloudFromClipboard': 'enabled only when the clipboard holds text',

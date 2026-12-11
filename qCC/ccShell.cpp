@@ -1069,6 +1069,27 @@ ccShell::ccShell(QMainWindow* window)
 		}
 	}
 
+	// standard views: in the classic interface they sit on the View tool bar, which the shell
+	// hides; the view chips only offer four of them and are drawn in QML, out of reach of the
+	// keyboard menus and of accessibility clients. Back, Right and Bottom had no way in at all.
+	if (QMenu* display = m_window->findChild<QMenu*>("menuDisplay"))
+	{
+		QMenu* views = new QMenu(tr("Standard views"), display);
+		views->setObjectName("menuShellStandardViews");
+		for (const char* name : {"actionSetViewTop", "actionSetViewBottom", "actionSetViewFront", "actionSetViewBack",
+		                         "actionSetViewLeft", "actionSetViewRight", "actionSetViewIso1", "actionSetViewIso2"})
+		{
+			if (QAction* action = m_window->findChild<QAction*>(name))
+			{
+				views->addAction(action);
+			}
+		}
+		if (!views->isEmpty())
+		{
+			display->addMenu(views);
+		}
+	}
+
 	// theme choice: follow the system, or always light / dark
 	if (QMenu* display = m_window->findChild<QMenu*>("menuDisplay"))
 	{
@@ -1442,8 +1463,14 @@ void ccShell::buildScenePanel()
 		group->addButton(button, i);
 		tabsLayout->addWidget(button);
 	}
-	connect(group, &QButtonGroup::idClicked, this, [this, stack](int id)
+	// (idToggled, not idClicked: VoiceOver and other accessibility clients press a checkable
+	// button by toggling it, which never emits clicked, and the page stayed as it was)
+	connect(group, &QButtonGroup::idToggled, this, [this, stack](int id, bool checked)
 	        {
+		        if (!checked)
+		        {
+			        return; // (the tab being left)
+		        }
 		        for (int i = 0; i < m_panelModels.size(); ++i)
 		        {
 			        const bool shown = (id == i + 1);

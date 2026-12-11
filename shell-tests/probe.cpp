@@ -20,6 +20,10 @@
 //                       snap <label>            record scene list, properties, console
 
 #include <QAbstractButton>
+#include <QAccessible>
+#include <QAccessibleActionInterface>
+#include <QDockWidget>
+#include <QStackedWidget>
 #include <QAbstractScrollArea>
 #include <QAbstractSlider>
 #include <QGroupBox>
@@ -592,6 +596,36 @@ namespace
 					                   {
 						                   action->trigger();
 						                   m_busy = false; });
+				}
+			}
+			else if (verb == "axpress")
+			{
+				// press the nth button with this object name the way VoiceOver does: through the
+				// accessibility interface (a checkable button is toggled, which does not emit clicked)
+				m_note = "no such button";
+				const QList<QAbstractButton*> buttons = m_window->findChildren<QAbstractButton*>(words.value(1));
+				QAbstractButton*              button  = buttons.value(words.value(2).toInt(), nullptr);
+				QAccessibleInterface*         access  = button ? QAccessible::queryAccessibleInterface(button) : nullptr;
+				QAccessibleActionInterface*   actions = access ? access->actionInterface() : nullptr;
+				if (actions)
+				{
+					const QString name = actions->actionNames().contains(QAccessibleActionInterface::toggleAction())
+					                         ? QAccessibleActionInterface::toggleAction()
+					                         : QAccessibleActionInterface::pressAction();
+					actions->doAction(name);
+					m_note = "pressed " + name;
+				}
+			}
+			else if (verb == "panel")
+			{
+				// which page the Scene card shows: 0 Scene, 1 Tools, 2 Plugins
+				m_note = "no panel";
+				if (QDockWidget* dock = m_window->findChild<QDockWidget*>("DockableDBTree"))
+				{
+					if (QStackedWidget* stack = dock->findChild<QStackedWidget*>())
+					{
+						m_note = QString("page %1").arg(stack->currentIndex());
+					}
 				}
 			}
 			else if (verb == "click")

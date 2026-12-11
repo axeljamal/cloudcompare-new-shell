@@ -1,0 +1,26 @@
+diff --git a/src/mioAbstractLoader.cpp b/src/mioAbstractLoader.cpp
+index 50da68c..61d21e1 100644
+--- a/src/mioAbstractLoader.cpp
++++ b/src/mioAbstractLoader.cpp
+@@ -347,6 +347,21 @@ CC_FILE_ERROR mioAbstractLoader::loadFile( const QString &inFileName, ccHObject
+       return CC_FERR_READING;
+    }
+ 
++   // Assimp hands these scenes over Y-up: glTF is Y-up by definition, and its COLLADA and IFC
++   // readers turn their files to Y-up too. CloudCompare is Z-up (its Front view looks along +Y
++   // with Z up), so turn the scene +90 degrees about X: Y becomes Z, and a glTF model's front
++   // (+Z) faces -Y, towards the Front view. The loader bakes node transforms into the data.
++   // (OBJ and PLY have no up axis of their own and Assimp leaves them as they are.)
++   static const QStringList cYUpSuffixes{ "gltf", "glb", "dae", "zae", "ifc", "ifczip" };
++   if ( cScene->mRootNode != nullptr &&
++        cYUpSuffixes.contains( QFileInfo( inFileName ).suffix(), Qt::CaseInsensitive ) )
++   {
++      aiMatrix4x4 yUpToZUp;
++      aiMatrix4x4::RotationX( static_cast<ai_real>( AI_MATH_HALF_PI ), yUpToZUp );
++      aiNode *root = const_cast<aiNode *>( cScene->mRootNode );
++      root->mTransformation = yUpToZUp * root->mTransformation;
++   }
++
+    _Loader loader( cScene, cFileName, cPath );
+ 
+    loader.load( ioContainer );
